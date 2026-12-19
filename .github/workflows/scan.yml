@@ -1,0 +1,26 @@
+name: Escanear clínicas
+
+on:
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install requests beautifulsoup4
+      - name: Ejecutar escaneo
+        run: python scan.py clinics.csv
+      - name: Volcar resultados
+        run: python report_dump.py | tee resultados.txt
+      - name: Guardar resultados
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-clinicas
+          path: |
+            resultados.txt
+            scan.db
