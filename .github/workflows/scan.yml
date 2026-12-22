@@ -1,7 +1,7 @@
 name: Escanear clínicas
 
 on:
-  workflow_dispatch:
+  workflow_dispatch:   # se lanza con un botón desde la pestaña Actions
 
 jobs:
   scan:
@@ -13,14 +13,14 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependencias
         run: pip install requests beautifulsoup4
-      - name: Ejecutar escaneo
+      - name: Leer las webs
         run: python scan.py clinics.csv
-      - name: Volcar resultados
-        run: python report_dump.py | tee resultados.txt
-      - name: Guardar resultados
+      - name: Generar informes
+        run: python report.py clinics.csv "Antonio Pradas"
+      - name: Guardar informes
         uses: actions/upload-artifact@v4
         with:
-          name: resultados-clinicas
+          name: informes-clinicas
           path: |
-            resultados.txt
+            reports/
             scan.db

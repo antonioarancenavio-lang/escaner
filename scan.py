@@ -1,87 +1,124 @@
 #!/usr/bin/env python3
-"""Recoge señales PÚBLICAS de la web de cada clínica y las guarda con fuente, fecha y confianza.
-Uso: python scan.py clinics.csv   (rellena antes la columna url)
-Respeta robots.txt, 1 petición cada 2 s, máx. 12 páginas por clínica.
+"""Lee la web pública de cada clínica y guarda observaciones con fuente, fecha y confianza.
+Uso: python scan.py clinics.csv   -> crea scan.db
+Respeta robots.txt, espera entre peticiones y solo lee páginas públicas de la propia web.
 """
-import csv, re, sqlite3, sys, time, urllib.robotparser
+import csv, os, re, sqlite3, statistics, sys, time, urllib.robotparser
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urldefrag
 import requests
 from bs4 import BeautifulSoup
 
-UA = "ClinicScan/0.1 (estudio de mejora; contacto: leadflow360@gmail.com)"
-DELAY, MAX_PAGES = 2.0, 12
-KEY_PATHS = re.compile(r"contact|cita|reserv|pide|solicit|urgenc|tratamient|servicio|equipo|english|precio|financ|blog", re.I)
+UA = "ClinicScan/0.2 (estudio de mejora; contacto: leadflow360@gmail.com)"
+DELAY = float(os.environ.get("SCAN_DELAY", "2"))
+MAX_PAGES = int(os.environ.get("SCAN_MAX_PAGES", "15"))
+PRIORITY = re.compile(r"contact|cita|reserv|pide|solicit|urgenc|english|/en(/|$)", re.I)
+SECONDARY = re.compile(r"tratamient|servicio|equipo|precio|financ|turismo|vacacion|blog", re.I)
+SKIP_EXT = re.compile(r"\.(pdf|jpe?g|png|gif|webp|svg|zip|mp4|docx?|xlsx?)$", re.I)
 
-TECH = {  # firma en el HTML -> etiqueta
+TECH = {
     "wp-content": "WordPress", "wixstatic": "Wix", "squarespace": "Squarespace", "shopify": "Shopify",
     "googletagmanager": "Google Tag Manager", "google-analytics": "Google Analytics", "gtag(": "Google Analytics",
-    "fbevents.js": "Meta Pixel", "doctoralia": "Doctoralia (widget/enlace)", "clinic cloud": "Clinic Cloud",
-    "calendly": "Calendly", "hubspot": "HubSpot", "tidio": "Tidio chat", "tawk.to": "Tawk chat",
-    "whatsapp": "WhatsApp", "wa.me": "WhatsApp", "intercom": "Intercom", "recaptcha": "reCAPTCHA",
+    "fbevents.js": "Meta Pixel", "doctoralia": "Doctoralia", "clinic cloud": "Clinic Cloud",
+    "calendly": "Calendly", "hubspot": "HubSpot", "tidio": "Chat Tidio", "tawk.to": "Chat Tawk",
+    "wa.me": "WhatsApp", "api.whatsapp": "WhatsApp", "whatsapp": "WhatsApp", "intercom": "Intercom",
+    "recaptcha": "reCAPTCHA",
 }
-BOOKING = re.compile(r"(pide|reserva|solicita)[^<]{0,20}(cita|hora)|cita online|reserva online|book (an )?appointment", re.I)
-PHONE = re.compile(r"(?:\+34\s?)?(?:[6789]\d{2}[\s.]?\d{3}[\s.]?\d{3}|9\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})")
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+BOOKING_VENDORS = ("Doctoralia", "Clinic Cloud", "Calendly")
+BOOKING = re.compile(r"(pide|reserva|solicita|pedir)[^<]{0,25}(cita|hora)|cita (previa|online)|reserva online|book (an )?appointment", re.I)
+PHONE = re.compile(r"(?<!\d)(?:\+?34[\s.-]?)?([6789]\d{2}[\s.-]?\d{2,3}[\s.-]?\d{2,3}[\s.-]?\d{0,3})(?!\d)")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,}")
+
+def now(): return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 db = sqlite3.connect("scan.db")
-db.execute("""CREATE TABLE IF NOT EXISTS obs(clinic TEXT, kind TEXT, key TEXT, value TEXT,
-              source_url TEXT, fetched_at TEXT, confidence TEXT)""")
+db.execute("DROP TABLE IF EXISTS obs")
+db.execute("CREATE TABLE obs(clinic TEXT, kind TEXT, key TEXT, value TEXT, source_url TEXT, fetched_at TEXT, confidence TEXT)")
 
 def save(clinic, kind, key, value, url, conf="alta"):
-    db.execute("INSERT INTO obs VALUES (?,?,?,?,?,?,?)",
-               (clinic, kind, key, str(value)[:500], url, datetime.now(timezone.utc).isoformat(timespec="seconds"), conf))
+    db.execute("INSERT INTO obs VALUES (?,?,?,?,?,?,?)", (clinic, kind, key, str(value)[:500], url, now(), conf))
 
-def robots_for(base):
-    rp = urllib.robotparser.RobotFileParser(urljoin(base, "/robots.txt"))
-    try: rp.read()
-    except Exception: pass
-    return rp
+def norm(u):
+    u, _ = urldefrag(u)
+    p = urlparse(u)
+    return p._replace(path=p.path.rstrip("/") or "/", netloc=p.netloc.lower(), query="").geturl()
+
+def digits(s):
+    d = re.sub(r"\D", "", s)
+    if d.startswith("0034"): d = d[4:]
+    elif d.startswith("34") and len(d) == 11: d = d[2:]
+    return d if len(d) == 9 else None
 
 def scan(name, base):
     if not base.startswith("http"): base = "https://" + base
-    host = urlparse(base).netloc
-    rp, s = robots_for(base), requests.Session()
-    s.headers["User-Agent"] = UA
-    queue, seen, n = [base], set(), 0
+    base = norm(base); host = urlparse(base).netloc
+    rp = urllib.robotparser.RobotFileParser(urljoin(base, "/robots.txt"))
+    try: rp.read()
+    except Exception: pass
+    s = requests.Session(); s.headers["User-Agent"] = UA
+    save(name, "dato", "url_base", base, base)
     save(name, "dato", "https", base.startswith("https"), base)
+    queue, seen, n, order = [(0, 0, base)], set(), 0, 0
     while queue and n < MAX_PAGES:
-        url = queue.pop(0)
+        queue.sort(); _, _, url = queue.pop(0)
         if url in seen or not rp.can_fetch(UA, url): continue
-        seen.add(url); n += 1
+        seen.add(url)
         try:
-            t0 = time.time(); r = s.get(url, timeout=15); dt = time.time() - t0
+            t0 = time.time(); r = s.get(url, timeout=20); dt = time.time() - t0
         except Exception as e:
-            save(name, "error", "fetch", e, url, "alta"); continue
+            save(name, "error", "lectura", e, url); continue
+        if "html" not in r.headers.get("Content-Type", "html"): continue
+        n += 1
+        save(name, "pagina", "leida", url, url)
+        soup = BeautifulSoup(r.content, "html.parser"); low = str(soup).lower(); text = soup.get_text(" ")
         if n == 1:
-            save(name, "dato", "tiempo_carga_s", round(dt, 2), url, "media")
+            times = [dt]
+            for _ in range(2):
+                time.sleep(DELAY)
+                try: t1 = time.time(); s.get(url, timeout=20); times.append(time.time() - t1)
+                except Exception: pass
+            save(name, "dato", "tiempo_carga_s", round(statistics.median(times), 2), url, "media")
+            save(name, "dato", "mediciones_n", len(times), url)
             save(name, "dato", "servidor", r.headers.get("Server", "?"), url)
-        soup = BeautifulSoup(r.content, "html.parser"); html = str(soup)
-        low = html.lower()
+            t = soup.title.get_text(strip=True) if soup.title else ""
+            d = soup.find("meta", attrs={"name": "description"})
+            save(name, "dato", "title", t, url)
+            save(name, "dato", "meta_description", d["content"].strip() if d and d.get("content") else "", url)
+            save(name, "dato", "viewport_movil", bool(soup.find("meta", attrs={"name": "viewport"})), url, "media")
         for label in {l for sig, l in TECH.items() if sig in low}:
             save(name, "tecnologia", label, "detectada", url, "media")
-        if BOOKING.search(html): save(name, "observacion", "texto_reserva_cita", "sí", url)
-        if soup.find("form"): save(name, "observacion", "formulario", "sí", url)
-        for t in {m.group().strip() for m in PHONE.finditer(soup.get_text(" "))}: save(name, "contacto", "telefono", t, url)
-        for m in {m for m in EMAIL.findall(soup.get_text(" "))}: save(name, "contacto", "email_publicado", m, url)
-        for a in soup.select("a[hreflang], link[hreflang]"): save(name, "observacion", "idioma_alternativo", a.get("hreflang"), url)
-        if re.search(r"\benglish\b|/en/", low): save(name, "observacion", "menciona_ingles", "sí", url, "media")
-        if n == 1:
-            t = soup.title.string.strip() if soup.title and soup.title.string else ""
-            d = soup.find("meta", attrs={"name": "description"})
-            save(name, "dato", "title", t, url); save(name, "dato", "meta_description", d["content"] if d and d.get("content") else "falta", url)
-            save(name, "dato", "viewport_movil", bool(soup.find("meta", attrs={"name": "viewport"})), url, "media")
+        if BOOKING.search(str(soup)) or any(BOOKING.search(a.get_text(" ")) for a in soup.find_all(["a", "button"])):
+            save(name, "observacion", "texto_reserva_cita", "si", url)
+        if soup.find("form"): save(name, "observacion", "formulario", "si", url)
+        nums = {digits(m) for m in PHONE.findall(text)} | {digits(a["href"][4:]) for a in soup.select('a[href^="tel:"]')}
+        for p in sorted(x for x in nums if x): save(name, "contacto", "telefono", p, url)
+        mails = set(EMAIL.findall(text)) | {a["href"][7:].split("?")[0] for a in soup.select('a[href^="mailto:"]')}
+        for m in sorted(x.lower() for x in mails if not re.search(r"\.(png|jpe?g|webp|gif|svg)$", x, re.I)):
+            save(name, "contacto", "email", m, url)
+        ev = set()
+        if (soup.html or {}).get("lang", "").lower().startswith("en"): ev.add("html lang=en")
+        if "/en/" in url or url.endswith("/en"): ev.add("pagina en /en/")
+        for l in soup.find_all(["a", "link"], attrs={"hreflang": True}):
+            if l["hreflang"].lower().startswith("en"): ev.add("hreflang en")
         for a in soup.find_all("a", href=True):
-            link = urljoin(url, a["href"]).split("#")[0]
-            if urlparse(link).netloc == host and KEY_PATHS.search(link) and link not in seen: queue.append(link)
+            h, tx = a["href"].lower(), a.get_text(" ", strip=True).lower()
+            if re.search(r"/en(/|$)|[?&]lang=en", h): ev.add("enlace /en/")
+            if tx in ("english", "en", "inglés", "ingles"): ev.add("selector de idioma")
+        for e in ev: save(name, "observacion", "ingles", e, url)
+        for a in soup.find_all("a", href=True):
+            link = norm(urljoin(url, a["href"]))
+            p = urlparse(link)
+            if p.scheme not in ("http", "https") or p.netloc != host or SKIP_EXT.search(p.path) or link in seen: continue
+            prio = 1 if PRIORITY.search(link) else 2 if SECONDARY.search(link) else 9
+            if prio < 9: order += 1; queue.append((prio, order, link))
         time.sleep(DELAY)
-    save(name, "dato", "paginas_revisadas", n, base)
+    save(name, "dato", "paginas_leidas", n, base)
     db.commit()
 
 if __name__ == "__main__":
     for row in csv.DictReader(open(sys.argv[1], encoding="utf-8")):
-        if row["url"].strip():
+        if row.get("url", "").strip():
             print("→", row["name"]); scan(row["name"], row["url"].strip())
         else:
             print("sin url:", row["name"])
-    print("Listo. Datos en scan.db (tabla obs).")
+    print("Listo: scan.db")
