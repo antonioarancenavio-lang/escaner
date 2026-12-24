@@ -135,7 +135,7 @@ def load_respuestas(path="respuestas.csv"):
     out = defaultdict(list)
     if not os.path.exists(path): return out
     for r in csv.DictReader(open(path, encoding="utf-8")):
-        if (r.get("clinica") or "").strip(): out[r["clinica"].strip()].append(r)
+        if (r.get("clinica") or "").strip() and (r.get("enviado") or "").strip(): out[r["clinica"].strip()].append(r)
     return out
 
 def minutes(a, b):
