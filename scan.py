@@ -3,7 +3,7 @@
 Uso: python scan.py clinics.csv   -> crea scan.db
 Respeta robots.txt, espera entre peticiones y solo lee páginas públicas de la propia web.
 """
-import csv, os, re, sqlite3, statistics, sys, time, urllib.robotparser
+import csv, os, re, socket, sqlite3, ssl, statistics, sys, time, urllib.robotparser
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, urldefrag
 import requests
@@ -49,6 +49,15 @@ def digits(s):
     elif d.startswith("34") and len(d) == 11: d = d[2:]
     return d if len(d) == 9 else None
 
+def ssl_days(host):
+    try:
+        with socket.create_connection((host, 443), timeout=10) as sock:
+            with ssl.create_default_context().wrap_socket(sock, server_hostname=host) as t:
+                exp = datetime.strptime(t.getpeercert()["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+        return (exp - datetime.now(timezone.utc)).days
+    except Exception:
+        return None
+
 def sitemap_urls(s, base, host, limit=200):
     """URLs de la propia web listadas en sitemap.xml (y sitemaps hijos)."""
     out, todo = [], [urljoin(base, p) for p in ("/sitemap.xml", "/wp-sitemap.xml", "/sitemap_index.xml")]
@@ -90,6 +99,9 @@ def scan(name, base):
     s = requests.Session(); s.headers["User-Agent"] = UA
     save(name, "dato", "url_base", base, base)
     save(name, "dato", "https", base.startswith("https"), base)
+    if base.startswith("https"):
+        d = ssl_days(host)
+        if d is not None: save(name, "dato", "ssl_dias_restantes", d, base)
     queue, seen, n, order = [(0, 0, base)], set(), 0, 0
     english_found = False
     for loc in sitemap_urls(s, base, host):

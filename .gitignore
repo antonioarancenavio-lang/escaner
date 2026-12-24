@@ -1,0 +1,5 @@
+scan.db
+reports/
+shots/
+__pycache__/
+*.pyc
