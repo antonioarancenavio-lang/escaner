@@ -49,6 +49,38 @@ def digits(s):
     elif d.startswith("34") and len(d) == 11: d = d[2:]
     return d if len(d) == 9 else None
 
+def sitemap_urls(s, base, host, limit=200):
+    """URLs de la propia web listadas en sitemap.xml (y sitemaps hijos)."""
+    out, todo = [], [urljoin(base, p) for p in ("/sitemap.xml", "/wp-sitemap.xml", "/sitemap_index.xml")]
+    seen_maps = set()
+    while todo and len(out) < limit and len(seen_maps) < 6:
+        m = todo.pop(0)
+        if m in seen_maps: continue
+        seen_maps.add(m)
+        try:
+            r = s.get(m, timeout=15)
+        except Exception:
+            continue
+        if r.status_code != 200 or "<loc" not in r.text: continue
+        for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text):
+            if loc.endswith(".xml"): todo.append(loc)
+            elif urlparse(loc).netloc.lower() == host: out.append(norm(loc))
+        time.sleep(DELAY)
+    return out[:limit]
+
+def probe_english(s, base, name):
+    """Si no se vio inglés en los enlaces, comprueba directamente /en/ y /en."""
+    for path in ("/en/", "/en"):
+        try:
+            r = s.get(urljoin(base, path), timeout=15)
+        except Exception:
+            continue
+        final = urlparse(r.url).path.rstrip("/")
+        if r.status_code == 200 and "html" in r.headers.get("Content-Type", "") and final.startswith("/en"):
+            save(name, "observacion", "ingles", "la ruta /en/ existe", r.url, "media"); return True
+        time.sleep(DELAY)
+    return False
+
 def scan(name, base):
     if not base.startswith("http"): base = "https://" + base
     base = norm(base); host = urlparse(base).netloc
@@ -59,6 +91,12 @@ def scan(name, base):
     save(name, "dato", "url_base", base, base)
     save(name, "dato", "https", base.startswith("https"), base)
     queue, seen, n, order = [(0, 0, base)], set(), 0, 0
+    english_found = False
+    for loc in sitemap_urls(s, base, host):
+        if SKIP_EXT.search(urlparse(loc).path): continue
+        order += 1
+        queue.append((1 if PRIORITY.search(loc) else 2 if SECONDARY.search(loc) else 5, order, loc))
+        if re.search(r"/en(/|$)", loc): english_found = True; save(name, "observacion", "ingles", "sitemap con rutas /en/", loc, "media")
     while queue and n < MAX_PAGES:
         queue.sort(); _, _, url = queue.pop(0)
         if url in seen or not rp.can_fetch(UA, url): continue
@@ -105,6 +143,7 @@ def scan(name, base):
             if re.search(r"/en(/|$)|[?&]lang=en", h): ev.add("enlace /en/")
             if tx in ("english", "en", "inglés", "ingles"): ev.add("selector de idioma")
         for e in ev: save(name, "observacion", "ingles", e, url)
+        if ev: english_found = True
         for a in soup.find_all("a", href=True):
             link = norm(urljoin(url, a["href"]))
             p = urlparse(link)
@@ -112,6 +151,7 @@ def scan(name, base):
             prio = 1 if PRIORITY.search(link) else 2 if SECONDARY.search(link) else 9
             if prio < 9: order += 1; queue.append((prio, order, link))
         time.sleep(DELAY)
+    if not english_found: probe_english(s, base, name)
     save(name, "dato", "paginas_leidas", n, base)
     db.commit()
 

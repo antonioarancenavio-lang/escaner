@@ -46,7 +46,7 @@ def facts(rows):
         if k == "contacto" and kk == "telefono": ph[v].add(u)
         if k == "contacto" and kk == "email": em[v].add(u)
     f["phones"], f["emails"] = ph, em
-    f["errors"] = [v for k, kk, v, u, c, t in rows if k == "error"]
+    f["errors"] = [(v, u) for k, kk, v, u, c, t in rows if k == "error"]
     f["contact_read"] = any(re.search(r"contact|cita|reserv", u, re.I) for u in f["pages"])
     f["date"] = min((t for *_, t in rows), default="")[:10]
     return f
@@ -93,7 +93,9 @@ def analyse(name, f, meta, median_speed):
         obs.append((f"Horario: {meta['horario']}", "Ficha de Google Maps (dato aportado por el analista)", "Media"))
     if meta.get("telefono_google"):
         obs.append((f"Teléfono en la ficha de Google: {meta['telefono_google']}", "Ficha de Google Maps (dato aportado por el analista)", "Media"))
-    if f["errors"]: obs.append((f"Errores de lectura: {f['errors'][0][:100]}", "Lectura automática", "Alta"))
+    if f["errors"]:
+        v, u = f["errors"][0]
+        obs.append((f"Una página no se pudo leer ({u}): {v[:80]}", "Lectura automática; puede ser un enlace roto o un bucle de redirecciones de la web", "Media"))
     # ---------- oportunidades ----------
     if not f["english"]:
         opp.append(("Versión en inglés de las páginas clave (primera visita, urgencias, contacto)",
@@ -153,7 +155,7 @@ def render(name, meta, f, obs, opp):
          "<p class='banner'>Borrador automático: revisa los hallazgos de confianza media o baja antes de compartirlo.</p>",
          "<h2>Resumen</h2>"]
     if top:
-        r.append("<p>Estas son las tres oportunidades con mejor relación impacto/esfuerzo:</p><ol>" +
+        r.append(f"<p>{'Esta es la oportunidad con mejor relación impacto/esfuerzo' if len(top) == 1 else f'Estas son las {len(top)} oportunidades con mejor relación impacto/esfuerzo'}:</p><ol>" +
                  "".join(f"<li><strong>{E(o[0])}.</strong> {E(o[1])}.</li>" for o in top) + "</ol>")
     else:
         r.append("<p>No se detectaron oportunidades claras con los datos públicos leídos.</p>")
