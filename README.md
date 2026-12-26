@@ -16,3 +16,8 @@ Rellena `respuestas.csv` (`clinica,canal,enviado,respondido,idioma,resolvio`, fe
 
 ## Notas
 - Respeta robots.txt, 2 s entre peticiones. Los informes son borradores: revisa los hallazgos de confianza media/baja antes de compartirlos.
+
+## Automatización
+- Se ejecuta solo el día 1 de cada mes (y a mano cuando quieras). Guarda la puntuación en `history/` y genera `reports/cambios.md` con lo que ha mejorado o empeorado.
+- `outreach.py` crea `reports/orden-contacto.md` y un guion por clínica con su hallazgo principal. No envía nada.
+- `discover.py "clínica dental" "Murcia"` (con `GOOGLE_PLACES_KEY`) deja clínicas nuevas en `candidatas.csv`.

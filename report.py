@@ -3,7 +3,7 @@
 Todo son reglas fijas: cada hallazgo lleva fuente y confianza, y lo no detectado se marca como tal.
 Uso: python report.py clinics.csv "Tu nombre"
 """
-import base64, csv, html, os, re, sqlite3, statistics, sys
+import json, base64, csv, html, os, re, sqlite3, statistics, sys
 from collections import defaultdict
 from datetime import datetime
 
@@ -381,6 +381,30 @@ def main():
         index.append(f"<tr><td><a href='{slug(name)}.html'>{E(name)}</a> · <a href='{slug(name)}.pdf'>PDF</a></td><td>{total}/100</td></tr>")
         print("informe:", f"reports/{slug(name)}.html", f"puntuación {total}", f"({len(opp)} oportunidades)")
     open("reports/index.html", "w", encoding="utf-8").write("".join(index) + "</table>")
+    resumen = {}
+    for name in all_f:
+        o, p = analyse(name, all_f[name], all_d[name], metas.get(name, {}), med, resp_all.get(name, []))
+        resumen[name] = {"slug": slug(name), "puntuacion": scores[name][0], "areas": {a[0]: [a[2], a[1]] for a in scores[name][1]},
+                         "oportunidades": [{"titulo": x[0], "porque": x[1], "impacto": x[2], "esfuerzo": x[3]} for x in p],
+                         "telefono": (metas.get(name, {}).get("telefono_google") or "")}
+    json.dump(resumen, open("reports/resumen.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.makedirs("history", exist_ok=True)
+    hoy = datetime.now().strftime("%Y-%m-%d")
+    prev = sorted(x for x in os.listdir("history") if x.endswith(".json") and x[:10] < hoy)
+    snap = {n: {"puntuacion": v["puntuacion"], "oportunidades": [o["titulo"] for o in v["oportunidades"]]} for n, v in resumen.items()}
+    json.dump(snap, open(f"history/{hoy}.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if prev:
+        old = json.load(open("history/" + prev[-1], encoding="utf-8")); ch = [f"# Cambios desde {prev[-1][:10]}\n"]
+        for n, v in snap.items():
+            o = old.get(n)
+            if not o: ch.append(f"- {n}: clínica nueva ({v['puntuacion']}/100)"); continue
+            dp = v["puntuacion"] - o["puntuacion"]
+            nuevas = [t for t in v["oportunidades"] if t not in o["oportunidades"]]
+            resu = [t for t in o["oportunidades"] if t not in v["oportunidades"]]
+            if dp or nuevas or resu:
+                ch.append(f"- {n}: {o['puntuacion']} -> {v['puntuacion']}" + (f"; nuevas: {', '.join(nuevas)}" if nuevas else "") + (f"; resueltas: {', '.join(resu)}" if resu else ""))
+        if len(ch) == 1: ch.append("- Sin cambios.")
+        open("reports/cambios.md", "w", encoding="utf-8").write("\n".join(ch) + "\n")
 
 if __name__ == "__main__":
     main()
