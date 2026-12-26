@@ -21,3 +21,6 @@ Rellena `respuestas.csv` (`clinica,canal,enviado,respondido,idioma,resolvio`, fe
 - Se ejecuta solo el día 1 de cada mes (y a mano cuando quieras). Guarda la puntuación en `history/` y genera `reports/cambios.md` con lo que ha mejorado o empeorado.
 - `outreach.py` crea `reports/orden-contacto.md` y un guion por clínica con su hallazgo principal. No envía nada.
 - `discover.py "clínica dental" "Murcia"` (con `GOOGLE_PLACES_KEY`) deja clínicas nuevas en `candidatas.csv`.
+
+## Búsqueda automática de URLs
+**Actions → Buscar clínicas**: busca dentistas de la ciudad en OpenStreetMap (y Google Maps si hay `GOOGLE_PLACES_KEY`), verifica cada web (abre, sin bucles, título coherente) y deja `candidatas.csv`. Con la casilla "Añadir" se añaden a `clinics.csv` solo las verificadas. También revisa las URLs que ya están en `clinics.csv`.

@@ -1,0 +1,43 @@
+name: Buscar clínicas
+on:
+  workflow_dispatch:
+    inputs:
+      ciudad:
+        description: "Ciudad"
+        default: "Murcia"
+      maximo:
+        description: "Máximo de clínicas"
+        default: "20"
+      anadir:
+        description: "Añadir automáticamente a clinics.csv las verificadas"
+        type: boolean
+        default: false
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Verificar URLs actuales
+        run: python discover.py --verify
+      - name: Buscar candidatas
+        run: python discover.py "${{ inputs.ciudad }}" "${{ inputs.maximo }}" ${{ inputs.anadir && '--add' || '' }}
+        env:
+          GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidatas
+          path: candidatas.csv
+      - name: Guardar clinics.csv
+        if: ${{ inputs.anadir }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add clinics.csv
+          git diff --cached --quiet || (git commit -m "Clínicas añadidas automáticamente" && git push)
