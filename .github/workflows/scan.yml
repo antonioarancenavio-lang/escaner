@@ -17,6 +17,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: playwright install --with-deps chromium
       - run: python scan.py clinics.csv
+      - run: python deep.py clinics.csv
       - run: python render.py
       - run: python psi.py
         env:
@@ -26,7 +27,7 @@ jobs:
         env:
           GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
         continue-on-error: true
-      - run: python report.py clinics.csv "Antonio Pradas"
+      - run: python informe.py clinics.csv "Antonio Pradas"
       - run: python outreach.py "Antonio Pradas"
       - run: python topdf.py
       - name: Guardar histórico

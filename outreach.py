@@ -13,7 +13,7 @@ for n, v in orden:
 open("reports/orden-contacto.md", "w", encoding="utf-8").write("\n".join(out) + "\n")
 for n, v in R.items():
     op = v["oportunidades"][0] if v["oportunidades"] else None
-    gancho = (f"{op['titulo'].lower()}: {op['porque'].rstrip('.')}" if op else "no he detectado fallos graves en su presencia digital")
+    gancho = (op['porque'][0].lower() + op['porque'][1:].rstrip('.') if op else "no he detectado fallos graves en su presencia digital")
     t = f"""CLÍNICA: {n}   (puntuación {v['puntuacion']}/100)
 REVISAR el informe reports/{v['slug']}.pdf antes de contactar. Datos de confianza media/baja: no los uses como argumento.
 

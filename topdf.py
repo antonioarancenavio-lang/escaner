@@ -4,7 +4,7 @@ import glob, os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for path in sorted(glob.glob("reports/*.html")):
+    for path in sorted(glob.glob("reports/*.html") + glob.glob("reports/interno/*.html")):
         if path.endswith("index.html"): continue
         page = b.new_page()
         page.goto("file://" + os.path.abspath(path)); page.wait_for_timeout(300)

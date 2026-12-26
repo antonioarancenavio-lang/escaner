@@ -35,6 +35,9 @@ db = sqlite3.connect("scan.db")
 db.execute("DROP TABLE IF EXISTS obs")
 db.execute("CREATE TABLE obs(clinic TEXT, kind TEXT, key TEXT, value TEXT, source_url TEXT, fetched_at TEXT, confidence TEXT)")
 
+db.execute("DROP TABLE IF EXISTS pages")
+db.execute("CREATE TABLE pages(clinic TEXT, ord INTEGER, url TEXT, status INTEGER, headers TEXT, html TEXT)")
+
 def save(clinic, kind, key, value, url, conf="alta"):
     db.execute("INSERT INTO obs VALUES (?,?,?,?,?,?,?)", (clinic, kind, key, str(value)[:500], url, now(), conf))
 
@@ -119,6 +122,8 @@ def scan(name, base):
             save(name, "error", "lectura", e, url); continue
         if "html" not in r.headers.get("Content-Type", "html"): continue
         n += 1
+        import json as _j
+        db.execute("INSERT INTO pages VALUES (?,?,?,?,?,?)", (name, n, url, r.status_code, _j.dumps({k: v for k, v in r.headers.items()}), r.content.decode(r.encoding or "utf-8", "replace")[:600000]))
         save(name, "pagina", "leida", url, url)
         soup = BeautifulSoup(r.content, "html.parser"); low = str(soup).lower(); text = soup.get_text(" ")
         if n == 1:
