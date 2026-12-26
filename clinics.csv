@@ -1,6 +1,6 @@
-name,url,ciudad,pacientes_extranjeros,fines_semana_cerrados,horario,telefono_google,notas
-Clínica Santos Dental,https://www.santos-dental.es,Murcia,si,si,Lun-Vie 9:30-13:30 y 17:00-21:00; sábado y domingo cerrado,+34 968 21 50 23,
-Clínica Sesemann Dental,https://sesemanndental.es,Murcia,si,parcial,Lun-Vie 9:00-21:00; sábado 9:00-13:00; domingo cerrado,+34 636 16 26 06,
-Vélez & Lozano,https://velezylozano.com,Murcia,si,si,Lun-Vie 8:00-21:00; fines de semana cerrado,+34 968 28 46 28,Google indica C/ Salvador de Madariaga 5 y un directorio C/ José Ortega y Gasset 1: confirmar la dirección correcta|El título de la web dice «MAEX Vélez y Lozano - MAEX Dental»: confirmar si forma parte de una red
-Dental Clinic Murcia José Luis Cano Rueda,https://clinicadentaljoseluiscano.com,Murcia,si,si,Lun y vie 9:30-18:30; mar-jue 9:30-14:00 y 16:30-20:00; fines de semana cerrado,+34 968 25 40 54,
-Clínica Vélez,https://clinicavelez.es,Murcia,si,si,Lun 10-14 y 16-20; mar-mié 9-14 y 16-20; jue 11-14 y 16-20; vie 9-13:30; fines de semana cerrado,+34 968 21 19 54,
+name,url,ciudad,pacientes_extranjeros,fines_semana_cerrados,horario,telefono_google,notas,sector
+Clínica Santos Dental,https://www.santos-dental.es,Murcia,si,si,Lun-Vie 9:30-13:30 y 17:00-21:00; sábado y domingo cerrado,+34 968 21 50 23,,dentista
+Clínica Sesemann Dental,https://sesemanndental.es,Murcia,si,parcial,Lun-Vie 9:00-21:00; sábado 9:00-13:00; domingo cerrado,+34 636 16 26 06,,dentista
+Vélez & Lozano,https://velezylozano.com,Murcia,si,si,Lun-Vie 8:00-21:00; fines de semana cerrado,+34 968 28 46 28,Google indica C/ Salvador de Madariaga 5 y un directorio C/ José Ortega y Gasset 1: confirmar la dirección correcta|El título de la web dice «MAEX Vélez y Lozano - MAEX Dental»: confirmar si forma parte de una red,dentista
+Dental Clinic Murcia José Luis Cano Rueda,https://clinicadentaljoseluiscano.com,Murcia,si,si,Lun y vie 9:30-18:30; mar-jue 9:30-14:00 y 16:30-20:00; fines de semana cerrado,+34 968 25 40 54,,dentista
+Clínica Vélez,https://clinicavelez.es,Murcia,si,si,Lun 10-14 y 16-20; mar-mié 9-14 y 16-20; jue 11-14 y 16-20; vie 9-13:30; fines de semana cerrado,+34 968 21 19 54,,dentista

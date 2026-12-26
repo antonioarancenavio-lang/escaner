@@ -8,6 +8,9 @@ on:
       maximo:
         description: "Máximo de clínicas"
         default: "20"
+      sector:
+        description: "Sector: dentista, fisioterapeuta, veterinario, optica, psicologo, abogado, peluqueria"
+        default: "dentista"
       anadir:
         description: "Añadir automáticamente a clinics.csv las verificadas"
         type: boolean
@@ -27,7 +30,7 @@ jobs:
       - name: Verificar URLs actuales
         run: python discover.py --verify
       - name: Buscar candidatas
-        run: python discover.py "${{ inputs.ciudad }}" "${{ inputs.maximo }}" ${{ inputs.anadir && '--add' || '' }}
+        run: python discover.py "${{ inputs.ciudad }}" "${{ inputs.maximo }}" "${{ inputs.sector }}" ${{ inputs.anadir && '--add' || '' }}
         env:
           GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
       - uses: actions/upload-artifact@v4

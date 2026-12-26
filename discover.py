@@ -3,7 +3,7 @@
 Fuentes: OpenStreetMap (gratis, sin clave) y, si hay GOOGLE_PLACES_KEY, Google Maps.
 Cada URL se verifica (abre, sin bucles de redirección, título coherente con el nombre).
 Uso:
-  python discover.py Murcia [máx] [--add]     busca dentistas y escribe candidatas.csv (con --add las añade a clinics.csv)
+  python discover.py Murcia [máx] [sector] [--add]   sector: dentista|fisioterapeuta|veterinario|optica|psicologo|abogado|peluqueria     busca dentistas y escribe candidatas.csv (con --add las añade a clinics.csv)
   python discover.py --verify                 comprueba las URLs de clinics.csv
 """
 import csv, os, re, sys, unicodedata
@@ -11,7 +11,7 @@ import requests
 from bs4 import BeautifulSoup
 
 UA = {"User-Agent": "ClinicScan/0.2 (estudio de mejora; contacto: leadflow360@gmail.com)"}
-COLS = ["name", "url", "ciudad", "pacientes_extranjeros", "fines_semana_cerrados", "horario", "telefono_google", "notas"]
+COLS = ["name", "url", "ciudad", "pacientes_extranjeros", "fines_semana_cerrados", "horario", "telefono_google", "notas", "sector"]
 def norm(s): return re.sub(r"[^a-z0-9 ]", " ", unicodedata.normalize("NFD", s.lower()).encode("ascii", "ignore").decode())
 def host(u): return re.sub(r"^www\.", "", u.split("//")[-1].split("/")[0].lower())
 STOP = {"clinica", "dental", "dentista", "dentistas", "clinic", "murcia", "de", "la", "el", "y", "centro", "odontologia", "del", "los", "las"}
@@ -29,8 +29,16 @@ def verify(name, url):
     except requests.exceptions.TooManyRedirects: return url, "error: bucle de redirecciones"
     except Exception as e: return url, f"error: {type(e).__name__}"
 
+SECTOR_OSM = {"dentista": ['"amenity"="dentist"', '"healthcare"="dentist"'], "fisioterapeuta": ['"healthcare"="physiotherapist"'],
+              "veterinario": ['"amenity"="veterinary"'], "optica": ['"shop"="optician"'], "psicologo": ['"healthcare"="psychotherapist"'],
+              "abogado": ['"office"="lawyer"'], "peluqueria": ['"shop"="hairdresser"']}
+SECTOR_Q = {"dentista": "clínica dental", "fisioterapeuta": "clínica de fisioterapia", "veterinario": "clínica veterinaria", "optica": "óptica",
+            "psicologo": "psicólogo", "abogado": "despacho de abogados", "peluqueria": "peluquería"}
+SECTOR = "dentista"
+
 def osm(city, mx):
-    q = f'[out:json][timeout:60];area[name="{city}"]["boundary"="administrative"]->.a;(nwr["amenity"="dentist"](area.a);nwr["healthcare"="dentist"](area.a););out tags center {mx * 6};'
+    parts = "".join(f"nwr[{t}](area.a);" for t in SECTOR_OSM[SECTOR])
+    q = f'[out:json][timeout:60];area[name="{city}"]["boundary"="administrative"]->.a;({parts});out tags center {mx * 6};'
     r = requests.post("https://overpass-api.de/api/interpreter", data={"data": q}, headers=UA, timeout=90); r.raise_for_status()
     out = []
     for e in r.json().get("elements", []):
@@ -46,7 +54,7 @@ def google(city, mx):
     F = "places.displayName,places.websiteUri,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions,nextPageToken"
     out, tok = [], None
     while len(out) < mx * 3:
-        body = {"textQuery": f"clínica dental {city}", "languageCode": "es", "pageSize": 20}
+        body = {"textQuery": f"{SECTOR_Q[SECTOR]} {city}", "languageCode": "es", "pageSize": 20}
         if tok: body["pageToken"] = tok
         r = requests.post("https://places.googleapis.com/v1/places:searchText", json=body, timeout=30, headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": F}); r.raise_for_status()
         j = r.json()
@@ -64,7 +72,9 @@ def main():
         for r in csv.DictReader(open("clinics.csv", encoding="utf-8")):
             u, st = verify(r["name"], r["url"]); print(f"{st:60} {r['name']}  {u}")
         return
+    global SECTOR
     city = a[0] if a else "Murcia"; mx = int(a[1]) if len(a) > 1 else 20
+    SECTOR = a[2] if len(a) > 2 and a[2] in SECTOR_OSM else "dentista"
     known = {host(r["url"]) for r in csv.DictReader(open("clinics.csv", encoding="utf-8"))}
     found, seen = [], set(known)
     for fn in (google, osm):
@@ -80,7 +90,7 @@ def main():
         u, st = verify(c["name"], c["url"])
         if st.startswith("error"): print("descartada:", c["name"], st); continue
         rows.append({"name": c["name"], "url": u, "ciudad": city, "pacientes_extranjeros": "", "fines_semana_cerrados": "", "horario": c["horario"],
-                     "telefono_google": c["telefono_google"], "notas": f"candidata ({c['src']}); verificación: {st}"})
+                     "telefono_google": c["telefono_google"], "notas": f"candidata ({c['src']}); verificación: {st}", "sector": SECTOR})
     w = csv.DictWriter(open("candidatas.csv", "w", encoding="utf-8", newline=""), COLS); w.writeheader(); w.writerows(rows)
     print(len(rows), "candidatas en candidatas.csv")
     if "--add" in sys.argv and rows:

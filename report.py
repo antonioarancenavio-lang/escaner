@@ -12,6 +12,16 @@ FREEMAIL = ("yahoo.", "gmail.", "hotmail.", "outlook.", "icloud.", "live.")
 E = html.escape
 
 def es(x, nd=2): return f"{x:.{nd}f}".replace(".", ",")
+SECTORES = {  # clave: (regex del título, texto para el aviso, nombre plural para la comparativa)
+    "dentista": (r"dentist|dental|odontolog", "«dentista/clínica dental»", "clínicas dentales"),
+    "fisioterapeuta": (r"fisio", "«fisioterapia»", "clínicas de fisioterapia"),
+    "veterinario": (r"veterinar", "«veterinario»", "clínicas veterinarias"),
+    "optica": (r"óptic|optic", "«óptica»", "ópticas"),
+    "psicologo": (r"psic", "«psicólogo»", "centros de psicología"),
+    "abogado": (r"abog|bufete|despacho", "«abogados»", "despachos de abogados"),
+    "peluqueria": (r"peluquer|barber", "«peluquería»", "peluquerías"),
+}
+def sec(meta): return SECTORES.get((meta or {}).get("sector") or "dentista", SECTORES["dentista"])
 def pl(n,a,b): return f"{n} {a if n==1 else b}"
 def pg(n): return f"{n} página" + ("" if n == 1 else "s")
 def num(x):
@@ -103,7 +113,7 @@ def score(f, d, meta):
     A.append(("Rendimiento en móvil", 20, None if perf is None else round(20 * perf / 100),
               "PageSpeed móvil sin datos" if perf is None else f"PageSpeed móvil: {perf:.0f}/100"))
     seo = num(r1(f, "seo", "psi"))
-    local = (1 if re.search(r"dentist|dental", tl) else 0) * 0.5 + (0.5 if (not ciudad or ciudad in tl) else 0)
+    local = (1 if re.search(sec(meta)[0], tl) else 0) * 0.5 + (0.5 if (not ciudad or ciudad in tl) else 0)
     base = 0.5 * local + 0.5 * (1 if f["desc"] else 0)
     pts = round(15 * (0.7 * seo / 100 + 0.3 * local)) if seo is not None else round(15 * base)
     A.append(("Visibilidad en Google (SEO básico)", 15, pts,
@@ -250,8 +260,8 @@ def analyse(name, f, d, meta, med_load, resp):
     elif not (t.get("Google Analytics") or t.get("Google Tag Manager")):
         opp.append(("Instalar medición básica de visitas y solicitudes", "No se detectó Analytics ni Tag Manager", "Medio", "Bajo"))
     tl = f["title"].lower()
-    if f["title"] and (not re.search(r"dentist|dental", tl) or (ciudad and ciudad.lower() not in tl) or re.search(r"[\U0001F300-\U0001FAFF]", f["title"])):
-        opp.append(("Revisar el título de la web para Google", "No incluye «dentista/clínica dental» y la ciudad, o lleva emoji", "Bajo", "Bajo"))
+    if f["title"] and (not re.search(sec(meta)[0], tl) or (ciudad and ciudad.lower() not in tl) or re.search(r"[\U0001F300-\U0001FAFF]", f["title"])):
+        opp.append(("Revisar el título de la web para Google", f"No incluye {sec(meta)[1]} y la ciudad, o lleva emoji", "Bajo", "Bajo"))
     if n <= 2 and not d["render_ok"]:
         opp.append(("Leer el resto de la web (tratamientos, precios, reserva)", f"Solo se {'leyó' if n == 1 else 'leyeron'} {pg(n)}", "Por determinar", "Bajo"))
     rank = {"Alto": 3, "Medio": 2, "Bajo": 1, "Por determinar": 0}
@@ -330,8 +340,8 @@ def render(name, meta, f, d, obs, opp, total, areas, bench, resp):
              "".join(f"<tr><td>{E(a)}</td><td>{'—' if p is None else f'{p}/{m}'}</td><td>{'' if p is None else f'<div class=bar><i style=width:{100 * p / m:.0f}%></i></div>'}</td><td>{E(det)}</td></tr>" for a, m, p, det in areas) +
              "</table><p class='muted'>La puntuación suma solo las áreas aplicables y se reescala a 100. Es una guía para priorizar, no una auditoría.</p>")
     if len(bench) > 1:
-        r.append("<h2>Comparativa con otras clínicas dentales de la zona</h2>" + chart(bench, name) +
-                 f"<p class='muted'>Resultado entre {len(bench)} clínicas analizadas con los mismos criterios; las demás aparecen sin nombre.</p>")
+        r.append(f"<h2>Comparativa con otras {sec(meta)[2]} de la zona</h2>" + chart(bench, name) +
+                 f"<p class='muted'>Resultado entre {len(bench)} negocios analizados con los mismos criterios; las demás aparecen sin nombre.</p>")
     shots = img(f"shots/{s}-movil.jpg", "Portada en móvil", 220) + img(f"shots/{s}-escritorio.jpg", "Portada en ordenador", 520)
     if shots: r.append(f"<h2>Cómo se ve hoy la web</h2><div class='shots'>{shots}</div>")
     r.append("<h2>Lo que hemos observado</h2><table><tr><th>Hallazgo</th><th>Fuente</th><th style='width:80px'>Confianza</th></tr>" +
