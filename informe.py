@@ -50,7 +50,7 @@ def finding(fid, area, title, ev, why, fix, impact, effort, kpi, hook="", ask=No
                 conf="alta" if conf == 2 else "media" if conf == 1 else "baja", ask=ask or ("¿Es correcto esto? " + ev[0][0]),
                 prio=IMP[impact] ** 2 / EFF[effort] + IMP[impact] * .01)
 
-def build(name, meta, f, d, p, resp, med_load, others):
+def build(name, meta, f, d, p, resp, med_load, others, gb=None):
     n = len(f["pages"]); out = []; home = f["base"]
     ext = (meta.get("pacientes_extranjeros") or "").lower() == "si"
     ca = R.conf_absent(f, d).lower()
@@ -120,6 +120,26 @@ def build(name, meta, f, d, p, resp, med_load, others):
         out.append(finding("carga", "Rendimiento", "Acelerar la portada",
             [A(f"La portada carga en {es(d['load'])} s (mediana de 3 cargas) frente a {es(med_load)} s de media de las clínicas analizadas", "Medición propia", "media")],
             "Cada segundo extra aumenta el abandono.", ["Optimizar imágenes", "Activar caché"], "Medio", "Bajo", "Tiempo de carga de la portada"))
+    cat = r1(f, "campo_categoria", "psi")
+    if cat in ("SLOW", "AVERAGE"):
+        lcp = num(r1(f, "campo_lcp_s", "psi")); ev = A(f"Usuarios reales de Chrome (últimos 28 días): carga {'lenta' if cat == 'SLOW' else 'mejorable'}" + (f", contenido principal en {es(lcp, 1)} s" if lcp else "") + (" (datos de todo el dominio)" if r1(f, "campo_origen", "psi") == "si" else ""), "Google CrUX (usuarios reales)", "alta")
+        hit = next((x for x in out if x["id"] == "perf"), None)
+        if hit: hit["ev"].append(ev)
+        else: out.append(finding("campo", "Rendimiento", "Mejorar la velocidad que perciben los pacientes", [ev], "Son mediciones de visitantes reales, no de un laboratorio: lo que viven vuestros pacientes.", ["Optimizar imágenes y retirar scripts de terceros", "Revisar el alojamiento"], "Alto" if cat == "SLOW" else "Medio", "Medio", "Categoría de experiencia real en PageSpeed (objetivo: rápida)"))
+    if d["render_ok"] and r1(f, "primer_pantallazo_cta") is not None and not any(num(r1(f, k)) for k in ("primer_pantallazo_cta", "primer_pantallazo_tel", "primer_pantallazo_wa")):
+        out.append(finding("pantallazo", "Contacto y cita", "Mostrar cómo contactar sin hacer scroll en el móvil",
+            [A("En un móvil, la portada no muestra botón de cita ni teléfono o WhatsApp pulsables en el primer pantallazo (ver captura marcada)", "Navegador (iPhone 13)", "media")],
+            "Más de la mitad de las visitas a clínicas llegan desde el móvil y deciden en segundos. Si no ven cómo contactar, se van.",
+            ["Botón «Pedir cita» y botón de llamada fijos en la parte superior o inferior", "Enlace de WhatsApp visible"], "Alto", "Bajo", "Clics en teléfono, WhatsApp y cita desde móvil",
+            ask="¿La portada en móvil tiene botón de cita o teléfono visible sin hacer scroll?"))
+    rt, rn = num(r1(f, "rating", "google")), num(r1(f, "resenas_n", "google"))
+    if rt is not None and rn is not None:
+        mc = (gb or {}).get("mediana_resenas"); ev = []
+        if rt < 4.4: ev.append(A(f"Nota en Google: {es(rt, 1)} con {int(rn)} opiniones", "Google Maps", "alta"))
+        if mc and len((gb or {}).get("n_resenas", [])) >= 3 and rn < 0.5 * mc: ev.append(A(f"{int(rn)} opiniones en Google, frente a una mediana de {int(mc)} en las otras clínicas analizadas", "Google Maps", "alta"))
+        if ev:
+            out.append(finding("resenas", "Reputación", "Reforzar las opiniones en Google", ev, "Antes de llamar, el paciente compara nota y número de opiniones. Es el primer filtro de elección.",
+                ["Pedir la opinión por WhatsApp con el enlace directo, el mismo día de la visita", "Responder a todas las opiniones, también a las buenas", "Un cartel con QR en recepción"], "Alto", "Bajo", "Opiniones nuevas al mes y nota media en Google"))
     if f["ssl_days"] is not None and f["ssl_days"] < 30:
         out.append(finding("ssl", "Confianza técnica", "Renovar el certificado de seguridad",
             [A(f"El certificado caduca en {int(f['ssl_days'])} días", home, "alta")], "Si caduca, el navegador avisa de «sitio no seguro» y los pacientes se van.", ["Renovar el certificado o activar la renovación automática"], "Alto", "Bajo", "Días de validez restantes"))
@@ -223,6 +243,9 @@ def strengths(f, d, p, resp):
     if perf is not None and perf >= 90: s.append(f"Web rápida en móvil (PageSpeed {perf:.0f}/100)")
     elif d["load"] and d["load"] < 1: s.append(f"Portada rápida ({es(d['load'])} s)")
     if p.get("schema_tipos") and dv(p, "schema_tipos") != "ninguno": s.append("Datos estructurados para Google")
+    rt, rn = num(r1(f, "rating", "google")), num(r1(f, "resenas_n", "google"))
+    if rt is not None and rt >= 4.6 and rn and rn >= 50: s.append(f"Reputación sólida en Google ({es(rt, 1)} con {int(rn)} opiniones)")
+    if r1(f, "campo_categoria", "psi") == "FAST": s.append("Los usuarios reales cargan la web rápido (datos de Chrome)")
     k = len(p.get("servicio", []))
     if k >= 6: s.append(f"Amplia oferta de tratamientos con contenido propio ({k})")
     for key, t in (("equipo", "Presenta a su equipo"), ("opiniones", "Muestra opiniones de pacientes"), ("primera_visita", "Ofrece primera visita")):
@@ -326,6 +349,7 @@ def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, interna
     s = slug(name); alta = [x for x in fs if x["conf"] == "alta"]; media = [x for x in fs if x["conf"] != "alta"]
     shown = fs if internal else alta
     top = shown[:3]
+    pos = (f"Puesto <b>{ranks[0]}</b> de <b>{ranks[1]}</b> clínicas analizadas" if ranks[1] < 10 else f"Mejor que el <b>{round(100 * (ranks[1] - ranks[0]) / (ranks[1] - 1))} %</b> de las <b>{ranks[1]}</b> clínicas analizadas")
     head = (f"La mayor oportunidad: {top[0]['title'][0].lower() + top[0]['title'][1:]}." if top else "No hemos detectado fallos relevantes con los datos disponibles.")
     h = [f"<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{'INTERNO · ' if internal else ''}Informe · {E(name)}</title><style>{CSS}</style><body class='{'internal' if internal else ''}'><div class='wrap'>"]
     if internal: h.append("<div class='banner'><b>Versión interna — no enviar a la clínica.</b> Incluye hallazgos de confianza media, notas de venta y la lista de comprobaciones manuales.</div>")
@@ -334,13 +358,13 @@ def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, interna
     h.append("<p class='sm mut' style='margin-top:10px'>Informe basado en información pública de la web y de Google. La puntuación mide presencia digital y atención al paciente, no la calidad clínica. Cada hallazgo indica su fuente.</p>")
     # 1. resumen
     h.append("<h2>1. Resumen</h2><div class='grid2'><div class='box soft'><h3>Lo que ya funciona</h3><ul style='margin:8px 0 0;padding-left:18px'>" + ("".join(f"<li>{E(x)}</li>" for x in strong) or "<li>Aún no hay suficientes datos para destacar puntos fuertes.</li>") + "</ul></div>"
-             f"<div class='box soft'><h3>Dónde está respecto a la zona</h3><p style='margin:8px 0 4px'>Puesto <b>{ranks[0]}</b> de <b>{ranks[1]}</b> clínicas analizadas con los mismos criterios (las demás van sin nombre).</p><p class='sm mut'>La línea negra de cada barra marca la mediana de las demás.</p></div></div>")
+             f"<div class='box soft'><h3>Dónde está respecto a la zona</h3><p style='margin:8px 0 4px'>{pos} con los mismos criterios (las demás van sin nombre).</p><p class='sm mut'>La línea negra de cada barra marca la mediana de las demás.</p></div></div>")
     h.append("<h3 style='margin-top:20px'>Las tres prioridades</h3>")
     for i, x in enumerate(top, 1):
         h.append(f"<div class='prio'><div class='num'>{i}</div><div><b>{E(x['title'])}</b><div class='sm' style='margin:2px 0 5px'>{E(x['ev'][0][0])}</div>{pills(x)}</div></div>")
     if not top: h.append("<p class='mut'>Sin prioridades claras con los datos actuales.</p>")
     h.append("<h2>2. Puntuación por áreas</h2><div class='box'>" + areabars(A, others_A) + "<p class='sm mut' style='margin-top:6px'>Cada área suma puntos según señales públicas; las áreas sin datos no cuentan y el total se reescala a 100.</p></div>")
-    shots = "".join(f'<img src="{E(path)}" alt="{alt}" style="width:{w}px">' for path, alt, w in (("../shots/%s-movil.jpg" % s, "Portada en móvil", 170), ("../shots/%s-escritorio.jpg" % s, "Portada en ordenador", 480)) if os.path.exists(path.replace("../", "").replace("shots/", "shots/")))
+    shots = "".join(f'<img src="{E(path)}" alt="{alt}" style="width:{w}px">' for path, alt, w in (("../shots/%s-movil-anotada.jpg" % s if os.path.exists("shots/%s-movil-anotada.jpg" % s) else "../shots/%s-movil.jpg" % s, "Portada en móvil (verde: contacto visible sin hacer scroll)", 200), ("../shots/%s-escritorio.jpg" % s, "Portada en ordenador", 480)) if os.path.exists(path.replace("../", "").replace("shots/", "shots/")))
     if shots: h.append(f"<h2>3. Cómo se ve hoy la web</h2><div class='shots'>{shots}</div>")
     h.append(f"<h2>{4 if shots else 3}. Hallazgos en detalle</h2><p class='mut'>Ordenados de más a menos rentable (impacto frente a esfuerzo).</p>")
     h.extend(card(x, i, internal) for i, x in enumerate(shown, 1))
@@ -380,7 +404,9 @@ def main():
     resumen, idx = {}, []
     for c in F:
         meta = metas.get(c, {}); others = [P[o] for o in F if o != c]
-        fs = build(c, meta, F[c], D[c], P[c], resp_all.get(c, []), med, others)
+        nres = [num(r1(F[o], "resenas_n", "google")) for o in F if o != c and num(r1(F[o], "resenas_n", "google")) is not None]
+        gb = {"n_resenas": nres, "mediana_resenas": statistics.median(nres) if nres else None}
+        fs = build(c, meta, F[c], D[c], P[c], resp_all.get(c, []), med, others, gb)
         total, A = SC[c]
         order = sorted((SC[o][0] for o in SC), reverse=True); ranks = (order.index(total) + 1, len(order))
         others_A = [SC[o][1] for o in SC if o != c]; strong = strengths(F[c], D[c], P[c], resp_all.get(c, []))

@@ -14,7 +14,7 @@ def now(): return datetime.now(timezone.utc).isoformat(timespec="seconds")
 def save(clinic, k, v, conf="alta"):
     db.execute("INSERT INTO obs VALUES (?,?,?,?,?,?,?)", (clinic, "google", k, str(v)[:500], "Google Maps (Places API)", now(), conf))
 
-FIELDS = "places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions"
+FIELDS = "places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.rating,places.userRatingCount,places.reviews.publishTime,places.reviews.rating"
 for row in csv.DictReader(open(sys.argv[1], encoding="utf-8")):
     name, city = row["name"], row.get("ciudad", "")
     try:
@@ -30,6 +30,12 @@ for row in csv.DictReader(open(sys.argv[1], encoding="utf-8")):
         save(name, "coincide_web", "si" if ok else "no", "alta" if ok else "baja")
         if p.get("nationalPhoneNumber"): save(name, "telefono", p["nationalPhoneNumber"])
         if p.get("formattedAddress"): save(name, "direccion", p["formattedAddress"])
+        if p.get("rating") is not None: save(name, "rating", p["rating"])
+        if p.get("userRatingCount") is not None: save(name, "resenas_n", p["userRatingCount"])
+        times = sorted((x.get("publishTime") for x in p.get("reviews", []) if x.get("publishTime")), reverse=True)
+        if times:
+            dias = (datetime.now(timezone.utc) - datetime.fromisoformat(times[0].replace("Z", "+00:00"))).days
+            save(name, "ultima_resena_dias", dias, "media")
         hrs = p.get("regularOpeningHours", {}).get("weekdayDescriptions")
         if hrs: save(name, "horario", "; ".join(hrs))
     except Exception as e:

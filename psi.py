@@ -35,6 +35,16 @@ for name, base in db.execute("SELECT clinic,value FROM obs WHERE kind='dato' AND
         a = lh["audits"]
         for k, key, div in (("largest-contentful-paint", "lcp_s", 1000), ("total-blocking-time", "tbt_ms", 1), ("cumulative-layout-shift", "cls", 1)):
             if k in a and a[k].get("numericValue") is not None: save(name, key, round(a[k]["numericValue"] / div, 2), base)
+        le = j.get("loadingExperience") or {}
+        origen = False
+        if not le.get("metrics"): le, origen = j.get("originLoadingExperience") or {}, True
+        m = le.get("metrics") or {}
+        if le.get("overall_category"):
+            save(name, "campo_categoria", le["overall_category"], base)
+            save(name, "campo_origen", "si" if origen else "no", base)
+            if "LARGEST_CONTENTFUL_PAINT_MS" in m: save(name, "campo_lcp_s", round(m["LARGEST_CONTENTFUL_PAINT_MS"]["percentile"] / 1000, 1), base)
+            if "INTERACTION_TO_NEXT_PAINT" in m: save(name, "campo_inp_ms", m["INTERACTION_TO_NEXT_PAINT"]["percentile"], base)
+            if "CUMULATIVE_LAYOUT_SHIFT_SCORE" in m: save(name, "campo_cls", round(m["CUMULATIVE_LAYOUT_SHIFT_SCORE"]["percentile"] / 100, 2), base)
         fails = [a[r["id"]]["title"] for r in lh["categories"]["seo"]["auditRefs"] if r["id"] in a and a[r["id"]].get("score") == 0][:3]
         if fails: save(name, "seo_fallos", " | ".join(fails), base)
     except Exception as e:

@@ -71,6 +71,35 @@ def inspect(browser, device, url, shot=None):
     d["hosts"], d["errs"] = sorted(hosts), errs[0]
     return d
 
+ANNOT = """() => {
+ const found = {cta: 0, tel: 0, wa: 0};
+ const mk = (el, label) => { const r = el.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+  const b = document.createElement('div'); b.style.cssText = `position:fixed;left:${r.left-3}px;top:${r.top-3}px;width:${r.width+6}px;height:${r.height+6}px;border:3px solid #0f9d73;border-radius:8px;z-index:2147483647;pointer-events:none`; document.body.appendChild(b);
+  const t = document.createElement('div'); t.textContent = label; t.style.cssText = `position:fixed;left:${Math.max(4, r.left-3)}px;top:${Math.max(0, r.top-24)}px;background:#0f9d73;color:#fff;font:700 12px sans-serif;padding:2px 7px;border-radius:5px;z-index:2147483647;pointer-events:none`; document.body.appendChild(t); return true; };
+ for (const a of document.querySelectorAll('a,button')) {
+  if (getComputedStyle(a).visibility === 'hidden') continue;
+  const tx = (a.innerText || '').trim(), h = (a.getAttribute('href') || '').toLowerCase();
+  if (h.startsWith('tel:')) { if (mk(a, 'Teléfono')) found.tel++; }
+  else if (h.includes('wa.me') || h.includes('api.whatsapp')) { if (mk(a, 'WhatsApp')) found.wa++; }
+  else if (tx.length < 60 && /(pide|reserva|solicita|pedir)[^]{0,25}(cita|hora)|cita (previa|online)|reserva online|book/i.test(tx)) { if (mk(a, 'Pedir cita')) found.cta++; }
+ }
+ if (!found.cta && !found.tel && !found.wa) { const t = document.createElement('div'); t.textContent = 'Sin botón de cita ni teléfono o WhatsApp pulsables a la vista (sin scroll)';
+  t.style.cssText = 'position:fixed;left:8px;right:8px;bottom:10px;background:#b42318;color:#fff;font:700 13px sans-serif;padding:10px 12px;border-radius:8px;z-index:2147483647;text-align:center'; document.body.appendChild(t); }
+ return found; }"""
+
+def annotated(browser, device, url, shot):
+    ctx = browser.new_context(**device, locale="es-ES"); page = ctx.new_page()
+    try:
+        page.goto(url, wait_until="load", timeout=40000); page.wait_for_timeout(2500)
+        for sel in ("#onetrust-accept-btn-handler", "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll", "button:has-text('Aceptar')"):
+            try: page.click(sel, timeout=600); page.wait_for_timeout(300); break
+            except Exception: pass
+        found = page.evaluate(ANNOT)
+        page.screenshot(path=shot, type="jpeg", quality=75)
+        return found
+    finally: ctx.close()
+
 def main():
     os.makedirs("shots", exist_ok=True)
     bases, pages = targets()
@@ -92,6 +121,10 @@ def main():
                 inspect_d = inspect(browser, desktop, base, shot=f"shots/{slug(name)}-escritorio.jpg")
             except PWError as e:
                 save(name, "error", str(e).splitlines()[0][:200], base); continue
+            try:
+                an = annotated(browser, mobile, base, f"shots/{slug(name)}-movil-anotada.jpg")
+                save(name, "primer_pantallazo_cta", an["cta"], base, "media"); save(name, "primer_pantallazo_tel", an["tel"], base, "media"); save(name, "primer_pantallazo_wa", an["wa"], base, "media")
+            except PWError: pass
             first = runs[0]
             loads = [r["load_ms"] for r in runs if r["load_ms"]]
             if loads: save(name, "carga_s_mediana", round(statistics.median(loads) / 1000, 2), base, "media")
