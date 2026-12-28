@@ -93,6 +93,15 @@ def probe_english(s, base, name):
         time.sleep(DELAY)
     return False
 
+BLOCK_TITLE = re.compile(r"one moment|just a moment|attention required|checking your browser|verify you are human|access denied|are you a robot|captcha|un momento|verificando|acceso denegado", re.I)
+def blocked_reason(r):
+    if r.status_code in (401, 403, 429, 503): return f"el servidor responde HTTP {r.status_code}"
+    head = r.text[:6000]
+    m = re.search(r"<title[^>]*>(.*?)</title>", head, re.I | re.S)
+    if m and BLOCK_TITLE.search(m.group(1)): return f"la web muestra una verificación anti-bots («{m.group(1).strip()[:50]}»)"
+    if len(r.content) < 20000 and re.search(r"cf-chl|challenge-platform|_incapsula|captcha-delivery|px-captcha", head, re.I): return "la web muestra una verificación anti-bots"
+    return None
+
 def scan(name, base):
     if not base.startswith("http"): base = "https://" + base
     base = norm(base); host = urlparse(base).netloc
@@ -101,6 +110,8 @@ def scan(name, base):
     except Exception: pass
     s = requests.Session(); s.headers["User-Agent"] = UA
     save(name, "dato", "url_base", base, base)
+    if not rp.can_fetch(UA, base):
+        save(name, "dato", "lectura_bloqueada", "el robots.txt de la web no permite la lectura automática", base); return
     save(name, "dato", "https", base.startswith("https"), base)
     if base.startswith("https"):
         d = ssl_days(host)
@@ -121,6 +132,10 @@ def scan(name, base):
         except Exception as e:
             save(name, "error", "lectura", e, url); continue
         if "html" not in r.headers.get("Content-Type", "html"): continue
+        bl = blocked_reason(r)
+        if bl:
+            if n == 0: save(name, "dato", "lectura_bloqueada", bl, url); break
+            continue
         n += 1
         import json as _j
         db.execute("INSERT INTO pages VALUES (?,?,?,?,?,?)", (name, n, url, r.status_code, _j.dumps({k: v for k, v in r.headers.items()}), r.content.decode(r.encoding or "utf-8", "replace")[:600000]))

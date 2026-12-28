@@ -129,7 +129,9 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
     if cat in ("SLOW", "AVERAGE"):
         lcp = num(r1(f, "campo_lcp_s", "psi")); ev = A(f"Usuarios reales de Chrome (últimos 28 días): carga {'lenta' if cat == 'SLOW' else 'mejorable'}" + (f", contenido principal en {es(lcp, 1)} s" if lcp else "") + (" (datos de todo el dominio)" if r1(f, "campo_origen", "psi") == "si" else ""), "Google CrUX (usuarios reales)", "alta")
         hit = next((x for x in out if x["id"] == "perf"), None)
-        if hit: hit["ev"].append(ev)
+        if hit:
+            hit["ev"].append(ev)
+            if cat == "SLOW" and hit["impact"] != "Alto": hit["impact"] = "Alto"; hit["prio"] = IMP["Alto"] ** 2 / EFF[hit["effort"]] + 0.03
         else: out.append(finding("campo", "Rendimiento", "Mejorar la velocidad que perciben los pacientes", [ev], "Son mediciones de visitantes reales, no de un laboratorio: lo que viven vuestros pacientes.", ["Optimizar imágenes y retirar scripts de terceros", "Revisar el alojamiento"], "Alto" if cat == "SLOW" else "Medio", "Medio", "Categoría de experiencia real en PageSpeed (objetivo: rápida)"))
     if d["render_ok"] and r1(f, "primer_pantallazo_cta") is not None and not any(num(r1(f, k)) for k in ("primer_pantallazo_cta", "primer_pantallazo_tel", "primer_pantallazo_wa")):
         out.append(finding("pantallazo", "Contacto y cita", "Mostrar cómo contactar sin hacer scroll en el móvil",
@@ -406,6 +408,13 @@ def main():
     metas = {r["name"]: r for r in csv.DictReader(open(sys.argv[1], encoding="utf-8"))}
     author = sys.argv[2] if len(sys.argv) > 2 else "Antonio Pradas"
     data, dpall, resp_all = R.load(), load_deep(), R.load_respuestas()
+    nolei = {}
+    for c, k, key, v in sqlite3.connect("scan.db").execute("SELECT clinic,kind,key,value FROM obs WHERE (kind='dato' AND key IN ('lectura_bloqueada','paginas_leidas','title')) OR (kind='render' AND key='omitido')"):
+        if key == "lectura_bloqueada": nolei[c] = v
+        elif key == "omitido": nolei.setdefault(c, "el robots.txt de la web no permite el análisis con navegador")
+        elif key == "paginas_leidas" and v == "0": nolei.setdefault(c, "no se pudo leer ninguna página")
+        elif key == "title" and re.search(r"one moment|just a moment|attention required|checking your browser|access denied|un momento", v, re.I): nolei.setdefault(c, f"la web mostró una verificación anti-bots («{v[:40]}») en lugar de la portada")
+    for c in nolei: data.pop(c, None)
     F = {c: R.facts(rows) for c, rows in data.items()}; D = {c: R.derived(F[c], metas.get(c, {})) for c in F}
     P = {c: dpall[c] for c in F}
     loads = [D[c]["load"] for c in D if D[c]["load"]]; med = statistics.median(loads) if len(loads) >= 3 else None
@@ -431,6 +440,9 @@ def main():
         idx.append(f"<tr><td>{E(c)}</td><td>{total}/100</td><td>{len(cli)} + {len(fs) - len(cli)} por confirmar</td><td><a href='{slug(c)}.html'>cliente</a> · <a href='{slug(c)}.pdf'>PDF</a> · <a href='interno/{slug(c)}.html'>interno</a></td></tr>")
         print("informe:", c, total, f"({len(cli)} confirmados, {len(fs) - len(cli)} por confirmar)")
     json.dump(resumen, open("reports/resumen.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(nolei, open("reports/no-leidas.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for c, mot in nolei.items():
+        idx.append(f"<tr><td>{E(c)}</td><td colspan='3'><b>No analizada:</b> {E(mot)}. No se generan informes con datos incompletos.</td></tr>"); print("NO ANALIZADA:", c, "-", mot)
     open("reports/index.html", "w", encoding="utf-8").write("<!doctype html><meta charset='utf-8'><title>Informes</title><style>body{font:15px system-ui;max-width:860px;margin:2rem auto;padding:0 16px}td,th{padding:8px 12px;text-align:left;border-bottom:1px solid #ddd}</style><h1>Informes</h1><table><tr><th>Negocio</th><th>Puntuación</th><th>Hallazgos</th><th>Versiones</th></tr>" + "".join(idx) + "</table>")
     hoy = datetime.now().strftime("%Y-%m-%d"); prev = sorted(x for x in os.listdir("history") if x.endswith(".json") and x[:10] < hoy)
     snap = {n: {"puntuacion": v["puntuacion"], "oportunidades": [o["titulo"] for o in v["oportunidades"]]} for n, v in resumen.items()}

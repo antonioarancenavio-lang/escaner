@@ -12,6 +12,12 @@ def fuerte(v): return any(x["impacto"] in ("Alto", "Medio") for x in v["oportuni
 for n, v in orden:
     k = len(v["oportunidades"])
     out.append(f"- {n}: {v['puntuacion']}/100, {k} {'oportunidad' if k == 1 else 'oportunidades'} confirmada{'' if k == 1 else 's'}; gancho {'fuerte' if fuerte(v) else 'débil (solo ajustes de detalle: haz antes la prueba de respuesta)'}")
+import os
+if os.path.exists("reports/no-leidas.json"):
+    nl = json.load(open("reports/no-leidas.json", encoding="utf-8"))
+    if nl:
+        out.append("\n## No analizadas (sin informe)\n")
+        out += [f"- {n}: {m}. Se respeta: no se evita ninguna protección. Opciones: mirarla a mano o pedir permiso a la clínica." for n, m in nl.items()]
 open("reports/orden-contacto.md", "w", encoding="utf-8").write("\n".join(out) + "\n")
 for n, v in R.items():
     op = next((x for x in v["oportunidades"] if x["impacto"] != "Bajo"), None)
