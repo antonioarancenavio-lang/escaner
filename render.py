@@ -46,7 +46,7 @@ def now(): return datetime.now(timezone.utc).isoformat(timespec="seconds")
 def save(clinic, key, value, url, conf="alta"):
     db.execute("INSERT INTO obs VALUES (?,?,?,?,?,?,?)", (clinic, "render", key, str(value)[:500], url, now(), conf))
 
-def slug(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+def slug(s): return re.sub(r"[^a-z0-9]+", "-", __import__("unicodedata").normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()).strip("-")
 
 def targets():
     bases, pages = {}, {}

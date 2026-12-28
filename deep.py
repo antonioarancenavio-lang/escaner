@@ -86,6 +86,7 @@ def analyse(name, sector):
             ctrl = [x for x in f.find_all(["input", "textarea", "select"]) if x.get("type") not in ("hidden", "submit", "button", "image")]
             if len(ctrl) < 2 or f.find("input", attrs={"type": "search"}) or "search" in (f.get("role") or "") or re.search(r"buscar|search|newsletter|suscri", f.get_text(" ").lower() + str(f.get("class", ""))): continue
             chk = [x for x in ctrl if x.get("type") == "checkbox"]
+            ctrl = list({(x.get("name") or id(x)): x for x in ctrl}.values())
             save(name, "form_campos", len(ctrl), u); save(name, "form_obligatorios", sum(1 for x in ctrl if x.has_attr("required")), u, "media")
             save(name, "form_consentimiento", "si" if any(re.search(r"privacidad|acepto|protecci[óo]n de datos", (c.parent.get_text(" ") if c.parent else "").lower()) for c in chk) else "no", u, "media")
             save(name, "form_captcha", "si" if "recaptcha" in str(f).lower() or "hcaptcha" in str(f).lower() or "turnstile" in str(f).lower() else "no", u, "media")

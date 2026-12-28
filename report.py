@@ -27,7 +27,7 @@ def pg(n): return f"{n} página" + ("" if n == 1 else "s")
 def num(x):
     try: return float(x)
     except (TypeError, ValueError): return None
-def slug(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+def slug(s): return re.sub(r"[^a-z0-9]+", "-", __import__("unicodedata").normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()).strip("-")
 def fmt_phone(d):
     d = re.sub(r"\D", "", d)[-9:]
     return f"{d[:3]} {d[3:6]} {d[6:]}" if d[:1] in "67" else f"{d[:3]} {d[3:5]} {d[5:7]} {d[7:]}"

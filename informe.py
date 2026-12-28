@@ -116,10 +116,15 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
             [A(f"PageSpeed de Google en móvil: {perf:.0f}/100" + (f"; el contenido principal tarda {es(num(r1(f, 'lcp_s', 'psi')), 1)} s" if num(r1(f, "lcp_s", "psi")) else ""), "Google PageSpeed Insights", "alta")],
             "Una web lenta en móvil pierde visitas antes de que carguen y posiciona peor.", ["Comprimir imágenes y servirlas en formato moderno", "Activar caché y compresión", "Retirar scripts de terceros que no se usen"],
             "Alto" if perf < 50 else "Medio", "Medio", "Puntuación PageSpeed móvil (objetivo: 90 o más) y tiempo de carga"))
-    elif perf is None and d["load"] and med_load and d["load"] >= 1.5 and d["load"] >= 1.3 * med_load:
+    elif perf is None and d["load"] and med_load and d["load"] >= 2.5 and d["load"] >= 1.3 * med_load:
         out.append(finding("carga", "Rendimiento", "Acelerar la portada",
             [A(f"La portada carga en {es(d['load'])} s (mediana de 3 cargas) frente a {es(med_load)} s de media de las clínicas analizadas", "Medición propia", "media")],
             "Cada segundo extra aumenta el abandono.", ["Optimizar imágenes", "Activar caché"], "Medio", "Bajo", "Tiempo de carga de la portada"))
+    kb, kbs = num(r1(f, "peso_kb")), [x for x in (gb or {}).get("pesos", []) if x]
+    if kb and len(kbs) >= 3 and kb >= 1.5 * statistics.median(kbs) and kb >= 2000:
+        out.append(finding("peso", "Rendimiento", "Aligerar el peso de la portada",
+            [A(f"La portada descarga {es(kb / 1024, 1)} MB, frente a {es(statistics.median(kbs) / 1024, 1)} MB de mediana en las clínicas analizadas" + (f" y tarda {es(d['load'])} s en cargar" if d["load"] else ""), "Navegador (medición propia)", "alta")],
+            "Más peso significa más espera en móvil y más datos para el paciente.", ["Comprimir y redimensionar las imágenes (formato WebP)", "Cargar las imágenes de abajo solo al hacer scroll", "Retirar vídeos o scripts que no se usen"], "Medio", "Bajo", "Peso de la portada (objetivo: por debajo de 1,5 MB)"))
     cat = r1(f, "campo_categoria", "psi")
     if cat in ("SLOW", "AVERAGE"):
         lcp = num(r1(f, "campo_lcp_s", "psi")); ev = A(f"Usuarios reales de Chrome (últimos 28 días): carga {'lenta' if cat == 'SLOW' else 'mejorable'}" + (f", contenido principal en {es(lcp, 1)} s" if lcp else "") + (" (datos de todo el dominio)" if r1(f, "campo_origen", "psi") == "si" else ""), "Google CrUX (usuarios reales)", "alta")
@@ -140,9 +145,10 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
         if ev:
             out.append(finding("resenas", "Reputación", "Reforzar las opiniones en Google", ev, "Antes de llamar, el paciente compara nota y número de opiniones. Es el primer filtro de elección.",
                 ["Pedir la opinión por WhatsApp con el enlace directo, el mismo día de la visita", "Responder a todas las opiniones, también a las buenas", "Un cartel con QR en recepción"], "Alto", "Bajo", "Opiniones nuevas al mes y nota media en Google"))
-    if f["ssl_days"] is not None and f["ssl_days"] < 30:
-        out.append(finding("ssl", "Confianza técnica", "Renovar el certificado de seguridad",
-            [A(f"El certificado caduca en {int(f['ssl_days'])} días", home, "alta")], "Si caduca, el navegador avisa de «sitio no seguro» y los pacientes se van.", ["Renovar el certificado o activar la renovación automática"], "Alto", "Bajo", "Días de validez restantes"))
+    if f["ssl_days"] is not None and f["ssl_days"] < 21:
+        out.append(finding("ssl", "Confianza técnica", "Comprobar que el certificado de seguridad se renueva solo",
+            [A(f"El certificado caduca en {int(f['ssl_days'])} días", home, "alta")], "Si caduca, el navegador avisa de «sitio no seguro» y los pacientes se van. Lo normal es que se renueve solo antes; si ya queda menos de tres semanas, conviene comprobar que esa renovación funciona.",
+            ["Preguntar a quien aloja la web si la renovación automática está activa", "Renovar a mano si no lo está"], "Alto" if f["ssl_days"] < 8 else "Medio", "Bajo", "Días de validez restantes del certificado"))
     if p.get("noindex") or dv(p, "robots_bloquea_todo") == "si":
         u = (p.get("noindex") or p.get("robots_bloquea_todo"))[0][1]
         out.append(finding("noindex", "SEO", "La web pide a Google que no la muestre",
@@ -156,11 +162,13 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
     h1 = dn(p, "h1_portada")
     if h1 is not None and h1 != 1: seo_ev.append(A(f"La portada tiene {int(h1)} títulos principales (H1); lo recomendable es uno", home))
     if seo_ev:
-        out.append(finding("titulo", "SEO local", "Ajustar título y encabezado para buscar «" + sector[2].split()[0] + " + ciudad»", seo_ev,
+        out.append(finding("titulo", "SEO local", "Ajustar título y encabezado para buscar «" + sector[1].strip("«»").split("/")[0] + " + ciudad»", seo_ev,
             "Es lo primero que lee Google y lo que se ve en el resultado de búsqueda.", ["Título del tipo «Tipo de clínica en Ciudad | Nombre» (hasta 60 caracteres)", "Un solo H1 con la misma idea"], "Medio", "Bajo", "Posición y clics para «dentista + ciudad» en Search Console"))
     meta_ev = []
     for k, txt in (("canonical", "No tiene etiqueta canónica (evita contenido duplicado)"), ("open_graph", "Faltan las etiquetas Open Graph (cómo se ve el enlace al compartirlo en WhatsApp y redes)")):
         if dv(p, k) == "no": meta_ev.append(A(txt, home))
+    td = dn(p, "titulos_repetidos")
+    if td and td >= 3: meta_ev.append(A(f"{int(td)} páginas comparten título con otra (cada página debería tener el suyo)", home, "media"))
     nd = dn(p, "paginas_sin_descripcion")
     if nd: meta_ev.append(A(f"{int(nd)} de {len(f['pages'])} páginas leídas no tienen descripción para Google", home))
     imgs, noalt = dn(p, "imagenes_portada") or 0, dn(p, "imagenes_sin_alt") or 0
@@ -229,7 +237,7 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
     if p.get("contenido_mixto"): sec_ev.append(A("Hay recursos cargados sin cifrar dentro de una página segura", p["contenido_mixto"][0][1], "media"))
     if sec_ev and (dn(p, "cabeceras_n") == 0 or len(sec_ev) > 1):
         out.append(finding("seg", "Confianza técnica", "Endurecer la seguridad básica de la web", sec_ev, "No es lo que más pesa para captar pacientes, pero protege la web y la reputación.", ["Pedir a quien aloja la web que active las cabeceras de seguridad estándar"], "Bajo", "Bajo", "Resultado en una prueba de cabeceras de seguridad"))
-    for x in out: x["ev"] = [(t, s, c) for t, s, c in x["ev"]]
+    if any(x["id"] == "peso" for x in out): out = [x for x in out if x["id"] != "carga"]
     return sorted(out, key=lambda x: -x["prio"])
 
 def strengths(f, d, p, resp):
@@ -350,7 +358,9 @@ def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, interna
     shown = fs if internal else alta
     top = shown[:3]
     pos = (f"Puesto <b>{ranks[0]}</b> de <b>{ranks[1]}</b> clínicas analizadas" if ranks[1] < 10 else f"Mejor que el <b>{round(100 * (ranks[1] - ranks[0]) / (ranks[1] - 1))} %</b> de las <b>{ranks[1]}</b> clínicas analizadas")
-    head = (f"La mayor oportunidad: {top[0]['title'][0].lower() + top[0]['title'][1:]}." if top else "No hemos detectado fallos relevantes con los datos disponibles.")
+    head = ("No hemos detectado fallos relevantes con los datos disponibles." if not top else
+            f"La mayor oportunidad: {top[0]['title'][0].lower() + top[0]['title'][1:]}." if top[0]["impact"] != "Bajo" else
+            "La presencia digital es sólida; lo que queda son ajustes de detalle.")
     h = [f"<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{'INTERNO · ' if internal else ''}Informe · {E(name)}</title><style>{CSS}</style><body class='{'internal' if internal else ''}'><div class='wrap'>"]
     if internal: h.append("<div class='banner'><b>Versión interna — no enviar a la clínica.</b> Incluye hallazgos de confianza media, notas de venta y la lista de comprobaciones manuales.</div>")
     h.append(f"<div class='cover'><div><div class='kick'>Informe de oportunidades digitales</div><h1>{E(name)}</h1><p class='lede'>{E(head)}</p><p class='sm mut'>Elaborado por {E(author)} · datos de {E(f['date'])} · {R.pg(len(f['pages']))} leídas de {E(short(f['base']))}</p></div>"
@@ -405,7 +415,7 @@ def main():
     for c in F:
         meta = metas.get(c, {}); others = [P[o] for o in F if o != c]
         nres = [num(r1(F[o], "resenas_n", "google")) for o in F if o != c and num(r1(F[o], "resenas_n", "google")) is not None]
-        gb = {"n_resenas": nres, "mediana_resenas": statistics.median(nres) if nres else None}
+        gb = {"pesos": [num(r1(F[o], "peso_kb")) for o in F], "n_resenas": nres, "mediana_resenas": statistics.median(nres) if nres else None}
         fs = build(c, meta, F[c], D[c], P[c], resp_all.get(c, []), med, others, gb)
         total, A = SC[c]
         order = sorted((SC[o][0] for o in SC), reverse=True); ranks = (order.index(total) + 1, len(order))

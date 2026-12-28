@@ -16,13 +16,13 @@ def run(url):
     params = [("url", url), ("strategy", "mobile"), ("locale", "es")] + [("category", c) for c in ("performance", "seo", "accessibility", "best-practices")]
     if os.environ.get("PSI_API_KEY"): params.append(("key", os.environ["PSI_API_KEY"]))
     last = ""
-    for attempt in range(3):
+    for attempt in range(4):
         r = requests.get(API, params=params, timeout=120)
         if r.status_code == 200: return r.json()
         last = f"HTTP {r.status_code}"
-        if r.status_code in (429, 500, 503): time.sleep(20 * (attempt + 1)); continue
+        if r.status_code in (429, 500, 503): time.sleep(30 * (attempt + 1)); continue
         break
-    raise RuntimeError(last)
+    raise RuntimeError(last + (" (sin PSI_API_KEY la cuota compartida suele agotarse: crea una clave gratuita)" if not os.environ.get("PSI_API_KEY") else ""))
 
 for name, base in db.execute("SELECT clinic,value FROM obs WHERE kind='dato' AND key='url_base'").fetchall():
     print("→ PageSpeed:", name)
