@@ -36,6 +36,10 @@ jobs:
           if [ "${{ github.event.repository.private }}" = "true" ]; then
             cp reports/resumen.json reports/no-leidas.json reports/orden-contacto.md data/ 2>/dev/null || true
             cp reports/cambios.md data/ 2>/dev/null || true
+            rm -rf data/informes data/shots
+            mkdir -p data/informes data/shots
+            cp -r reports/. data/informes/ 2>/dev/null || true
+            cp shots/*.jpg data/shots/ 2>/dev/null || true
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

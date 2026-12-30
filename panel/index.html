@@ -165,6 +165,15 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}
   </div>
 </section>
 
+<section id="informes" data-title="Informes" hidden>
+  <h1>Informes</h1>
+  <p class="muted lead">Los informes que ha generado el último análisis. Se abren aquí, sin descargar nada. Revisa cada uno antes de contactar.</p>
+  <div class="card"><div class="row"><button class="btn sec" id="inf_ref">Actualizar lista</button><span class="muted sm" id="inf_msg" role="status"></span></div>
+  <div class="scroll"><table><thead><tr><th>Clínica</th><th>Punt.</th><th>Hallazgo principal</th><th></th></tr></thead><tbody id="inf_rows"></tbody></table></div>
+  <div class="empty" id="inf_empty">Aún no hay informes cargados. Lanza el análisis y pulsa «Actualizar lista».</div></div>
+  <div class="card" id="inf_skip" hidden><h2>No analizadas</h2><p class="muted sm">Estas webs no permiten lectura automática. Revísalas a mano si te interesan.</p><div id="inf_skipl"></div></div>
+</section>
+
 <section id="cola" data-title="Cola de contacto" hidden>
   <h1>Cola de contacto</h1>
   <p class="muted lead">Una clínica cada vez, a mano y con su dato concreto. Solo entran las que has marcado como «Informe revisado», de más a menos margen de mejora. Máximo 15 al día.</p>
@@ -240,7 +249,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var ICON={cola:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',resumen:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',buscar:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',clinicas:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',prueba:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',contacto:'<path d="M4 5h16v11H8l-4 4z"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+var ICON={informes:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',cola:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',resumen:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',buscar:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',clinicas:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',prueba:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',contacto:'<path d="M4 5h16v11H8l-4 4z"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 var CITIES=['Murcia','Cartagena','Lorca','Molina de Segura','Alicante','Elche','Valencia','Albacete','Almería','Granada','Málaga','Sevilla','Córdoba','Madrid','Barcelona','Zaragoza','Bilbao','Valladolid','Palma','Las Palmas de Gran Canaria'];
 var SECT={dentista:'Clínicas dentales',fisioterapeuta:'Fisioterapia',veterinario:'Veterinarios',optica:'Ópticas',psicologo:'Psicólogos',abogado:'Despachos de abogados',peluqueria:'Peluquerías'};
 var PH=['Candidata','Escaneada','Informe revisado','Contactada','Interesada','Cliente','Descartada'];
@@ -264,14 +273,14 @@ function gh(p){return 'https://github.com/'+S.repo+(p||'')}
 function opts(sel,list,val,isObj){sel.innerHTML='';(isObj?Object.keys(list):list).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=isObj?list[k]:k;sel.appendChild(o)});if(val!=null)sel.value=val}
 
 // navegación
-var secs=['resumen','buscar','clinicas','cola','prueba','contacto','ajustes'],nav=$('nav');
+var secs=['resumen','buscar','clinicas','informes','cola','prueba','contacto','ajustes'],nav=$('nav');
 secs.forEach(function(id){var b=document.createElement('button');b.dataset.id=id;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[id]+'</svg>'+$(id).dataset.title;b.addEventListener('click',function(){go(id)});nav.appendChild(b)});
 var f=document.createElement('div');f.className='side-foot';f.textContent='Los datos viven en este navegador.';nav.appendChild(f);
 function go(id){secs.forEach(function(s){$(s).hidden=s!==id});nav.querySelectorAll('button').forEach(function(b){if(b.dataset.id===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);draw(id);window.scrollTo(0,0)}
 
 // resumen
-function draw(id){({resumen:dResumen,buscar:dBuscar,clinicas:dClin,cola:dCola,prueba:dPrueba,contacto:dContacto,ajustes:dAj}[id]||function(){})()}
+function draw(id){({resumen:dResumen,buscar:dBuscar,clinicas:dClin,informes:function(){if(window.dInformes)window.dInformes()},cola:dCola,prueba:dPrueba,contacto:dContacto,ajustes:dAj}[id]||function(){})()}
 function count(st){return S.clinics.filter(function(c){return c.status===st}).length}
 function dResumen(){
  var n=S.clinics.length;$('r_lead').textContent=n?n+' '+(n===1?'clínica en seguimiento':'clínicas en seguimiento')+'. Avanza con la siguiente acción.':'Empieza buscando negocios de tu zona.';
@@ -423,7 +432,7 @@ function dCola(){
 }
 $('q_imp').addEventListener('click',function(){var J;try{J=JSON.parse($('q_json').value)}catch(e){$('q_impm').textContent='No es un JSON válido.';return}
  var by={};Object.keys(J).forEach(function(k){by[nrm(k)]=J[k]});var k=0;
- S.clinics.forEach(function(c){var v=by[nrm(c.name)];if(!v)return;c.score=String(v.puntuacion);var op=(v.oportunidades||[]).filter(function(o){return o.impacto!=='Bajo'})[0];c.hallazgo=op?op.porque:(c.hallazgo||'');k++});
+ S.clinics.forEach(function(c){var v=by[nrm(c.name)];if(!v)return;c.score=String(v.puntuacion);c.slug=v.slug||c.slug;if(c.status==='Candidata')c.status='Escaneada';var op=(v.oportunidades||[]).filter(function(o){return o.impacto!=='Bajo'})[0];c.hallazgo=op?op.porque:(c.hallazgo||'');k++});
  save();$('q_impm').textContent=k+' clínicas actualizadas.';dCola()});
 
 // ajustes
@@ -498,6 +507,25 @@ $('g_res').addEventListener('click',function(){say($('g_rmsg'),'Leyendo data/res
 var pc=$('p_csv').parentNode,pm=mk('<span class="muted sm" id="g_pmsg" role="status" style="margin-left:8px"></span>'),pb=mk('<button class="btn sm" id="g_ppush" style="margin-left:8px">Guardar en GitHub</button>');
 pc.querySelector('.row').appendChild(pb);pc.querySelector('.row').appendChild(pm);
 pb.addEventListener('click',function(){say(pm,'Guardando…');putFile('respuestas.csv',$('p_csv').textContent+'\n','Actualizar respuestas.csv desde el panel').then(function(){say(pm,'respuestas.csv guardado en GitHub.')}).catch(function(e){say(pm,e.message,false)})});
+
+/* Informes */
+function rawFile(path){return gfetch('/contents/'+path+'?ref=main',{headers:{'Accept':'application/vnd.github.raw+json'}})}
+function blobToURL(b){return new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result)};r.readAsDataURL(b)})}
+function verInforme(slug,interno,el){say(el,'Abriendo…');var w=window.open('','_blank');
+ var path='data/informes/'+(interno?'interno/':'')+slug+'.html';
+ rawFile(path).then(function(r){return r.text()}).then(function(html){
+  var m=html.match(/src="\.\.\/shots\/[^"]+"/g)||[];m=m.filter(function(x,i){return m.indexOf(x)===i});
+  return Promise.all(m.map(function(x){var f=x.slice(5,-1).replace(/^(\.\.\/)+/,'');return rawFile('data/'+f).then(function(r){return r.blob()}).then(blobToURL).then(function(d){html=html.split(x).join('src="'+d+'"')}).catch(function(){})})).then(function(){return html})
+ }).then(function(html){var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));if(w)w.location=u;else window.open(u,'_blank');say(el,'')}).catch(function(e){if(w)w.close();say(el,e.message,false)})}
+window.dInformes=function(){var tb=$('inf_rows'),em=$('inf_empty');tb.innerHTML='';
+ var list=S.clinics.filter(function(c){return c.slug});em.hidden=list.length>0;
+ list.sort(function(a,b){return (parseFloat(a.score)||101)-(parseFloat(b.score)||101)}).forEach(function(c){var tr=document.createElement('tr');
+  tr.innerHTML='<td><b>'+esc(c.name)+'</b></td><td>'+esc(c.score||'')+'</td><td class="sm">'+esc(c.hallazgo||'')+'</td><td></td>';
+  var td=tr.children[3],st=document.createElement('span');st.className='muted sm';
+  var b1=document.createElement('button');b1.className='btn sm';b1.textContent='Ver informe';b1.addEventListener('click',function(){verInforme(c.slug,false,st)});
+  var b2=document.createElement('button');b2.className='btn sm sec';b2.textContent='Versión interna';b2.style.marginLeft='6px';b2.addEventListener('click',function(){verInforme(c.slug,true,st)});
+  td.appendChild(b1);td.appendChild(b2);td.appendChild(st);tb.appendChild(tr)})};
+$('inf_ref').addEventListener('click',function(){$('g_res').click();var m=$('inf_msg');say(m,'Actualizando…');setTimeout(function(){say(m,$('g_rmsg').textContent);window.dInformes()},1500)});
 /* ===== fin conexión ===== */
 var h=(location.hash||'').slice(1);go(secs.indexOf(h)>-1?h:'resumen');
 })();
