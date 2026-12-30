@@ -28,3 +28,32 @@ Rellena `respuestas.csv` (`clinica,canal,enviado,respondido,idioma,resolvio`, fe
 ## Dos versiones del informe
 - `reports/<negocio>.html|pdf`: **cliente**. Solo hallazgos de confianza alta; lo dudoso va como preguntas en «Por confirmar con vosotros». Incluye resumen, prioridades, hallazgos con evidencia y cómo arreglarlos, plan de 30 días y calculadora con tres escenarios.
 - `reports/interno/<negocio>.html|pdf`: **interno**. Todo, con notas de venta, objeciones y la lista de comprobaciones manuales. No se envía.
+
+## Panel web (carpeta `panel/`)
+
+Página estática (un solo `index.html`, sin dependencias) que lanza los flujos de GitHub, trae sus resultados y guarda `clinics.csv` / `respuestas.csv` en el repositorio.
+
+**Puesta en marcha**
+
+1. **Pasa el repositorio a privado** (Settings → General → Danger Zone → Change visibility). Los flujos solo copian los resultados a `data/` si el repositorio es privado; en uno público no se guardan datos de clínicas.
+2. Despliega `panel/` como sitio estático:
+   - **Vercel**: Add New → Project → importa el repositorio → *Root Directory* = `panel` → Framework Preset *Other* → Deploy.
+   - Alternativas equivalentes: Cloudflare Pages o Netlify (directorio de publicación `panel`, sin comando de build).
+3. Crea un token en GitHub → Settings → Developer settings → Fine-grained tokens:
+   - Repository access: *Only select repositories* → este repositorio.
+   - Permisos: **Actions: Read and write**, **Contents: Read and write**.
+   - Caducidad: 90 días.
+4. Abre el panel → Ajustes → escribe `usuario/repositorio`, pega el token, «Guardar token» y «Probar conexión».
+
+El token vive solo en el navegador (localStorage) y solo se envía a `api.github.com`. Si cambias de dispositivo hay que pegarlo otra vez. Protege el sitio de Vercel con contraseña o con acceso solo para ti si lo vas a dejar público, porque la lista de clínicas se guarda en el navegador.
+
+**Qué hace cada botón**
+
+| Botón | Acción |
+|---|---|
+| Lanzar búsqueda ahora | Ejecuta `buscar.yml` con ciudad, sector y máximo |
+| Traer candidatas | Lee `data/candidatas.csv` y lo deja listo para importar |
+| Lanzar análisis ahora | Ejecuta `scan.yml` |
+| Traer resultados del último análisis | Lee `data/resumen.json` y rellena puntuación y hallazgo |
+| Traer lista / Guardar en GitHub | Lee o escribe `clinics.csv` |
+| Guardar en GitHub (Prueba) | Escribe `respuestas.csv` |

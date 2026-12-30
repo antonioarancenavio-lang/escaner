@@ -30,12 +30,17 @@ jobs:
       - run: python informe.py clinics.csv "Antonio Pradas"
       - run: python outreach.py "Antonio Pradas"
       - run: python topdf.py
-      - name: Guardar histórico
+      - name: Guardar histórico y datos del panel
         run: |
+          mkdir -p data
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            cp reports/resumen.json reports/no-leidas.json reports/orden-contacto.md data/ 2>/dev/null || true
+            cp reports/cambios.md data/ 2>/dev/null || true
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history/
-          git diff --cached --quiet || (git commit -m "Histórico $(date +%F)" && git push)
+          git add history/ data/
+          git diff --cached --quiet || (git commit -m "Histórico y datos $(date +%F)" && git pull --rebase -q origin main && git push)
       - uses: actions/upload-artifact@v4
         with:
           name: informes-clinicas

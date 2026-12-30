@@ -37,10 +37,11 @@ jobs:
         with:
           name: candidatas
           path: candidatas.csv
-      - name: Guardar clinics.csv
-        if: ${{ inputs.anadir }}
+      - name: Guardar resultados en el repositorio
         run: |
+          mkdir -p data
+          if [ "${{ github.event.repository.private }}" = "true" ]; then cp candidatas.csv data/ 2>/dev/null || true; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add clinics.csv
-          git diff --cached --quiet || (git commit -m "Clínicas añadidas automáticamente" && git push)
+          git add data/ clinics.csv
+          git diff --cached --quiet || (git commit -m "Resultados de la búsqueda" && git pull --rebase -q origin main && git push)
