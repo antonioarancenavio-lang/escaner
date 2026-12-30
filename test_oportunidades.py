@@ -13,11 +13,11 @@ def test_estados_sin_forzar_cifra():
 
 def test_con_datos_reales_es_calculable():
     real = dict(consultas_sin_seguimiento=12, conversion=.35, margen=600, coste_inicial=0, coste_mensual=150)
-    o = OP.evaluar([fh("resp")], {**SUP, "pct_recuperable": {**SUP["pct_recuperable"], "probable": .30}}, real)[0]
-    assert o["estado"] == "pendiente_datos"  # el % recuperable sigue siendo hipótesis
-    real["pct_recuperable"] = .30
     o = OP.evaluar([fh("resp")], SUP, real)[0]
-    assert o["estado"] == "calculable" and o["calculo"]["escenarios"]["probable"]["neto_mensual"] == 606.0
+    assert o["estado"] == "calculable" and not o["hipotesis"]
+    e = o["calculo"]["escenarios"]
+    assert e["probable"]["neto_mensual"] == 606.0  # 12 × 30 % × 35 % × 600 − 150
+    assert e["conservador"]["margen_mensual"] < e["probable"]["margen_mensual"] < e["optimista"]["margen_mensual"]
 
 def test_solapes_no_suman():
     ops = OP.evaluar([fh("cita"), fh("agenda"), fh("clic")], SUP)

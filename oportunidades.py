@@ -18,6 +18,7 @@ MAPA = {  # id de hallazgo -> (modelo, grupo, clase) ; None = sin modelo
 INDIRECTO = {"perf", "carga", "peso", "campo", "resenas", "titulo", "meta", "schema", "nap", "trat", "en", "conf", "medicion", "noindex"}
 VARS = {"recuperar_consultas": ("consultas_sin_seguimiento", "pct_recuperable", "conversion", "margen"),
         "mejorar_captacion": ("solicitudes_mes", "incremento", "conversion", "margen")}
+EFECTO = ("pct_recuperable", "incremento")  # efecto esperado: se mide después, siempre en escenarios
 PIDE = {"consultas_sin_seguimiento": "consultas al mes sin seguimiento", "solicitudes_mes": "solicitudes web al mes",
         "conversion": "% de contactos que acaban aceptando tratamiento", "margen": "margen medio por tratamiento (€)",
         "pct_recuperable": "% recuperable", "incremento": "incremento esperado de solicitudes"}
@@ -52,17 +53,17 @@ def evaluar(fs, sup, real=None):
             modelo, grupo, clase = MAPA[fid]
             vs, faltan, hip = {}, [], []
             for v in VARS[modelo]:
-                key = {"conversion": "conversion", "margen": "margen"}.get(v, v)
-                if v in real: vs[v] = real[v]
+                if v in EFECTO:  # lo que se espera conseguir: siempre escenarios, nunca un dato de la clínica
+                    vs[v] = {e: sup[v][e] for e in econ.ESC}
+                elif v in real: vs[v] = real[v]
                 else:
-                    vs[v] = {e: sup[v][e] for e in econ.ESC}; hip.append(v)
-                    if v in ("consultas_sin_seguimiento", "solicitudes_mes", "conversion", "margen"): faltan.append(PIDE[v])
+                    vs[v] = sup[v]["probable"]; hip.append(v); faltan.append(PIDE[v])
             sol = sup["soluciones"][modelo]
             ci = real.get("coste_inicial", sol["coste_inicial"]); cm = real.get("coste_mensual", sol["coste_mensual"])
             calc = econ.calcular(modelo, vs, ci, cm)
             datos_reales = not hip
             ops.append(dict(base, clase=clase, estado="calculable" if datos_reales else "pendiente_datos", grupo=grupo, modelo=modelo,
-                            calculo=calc, hipotesis={v: sup[v]["justificacion"] for v in hip}, faltan=faltan,
+                            calculo=calc, hipotesis={v: sup[v]["justificacion"] for v in hip}, efecto={v: sup[v]["justificacion"] for v in VARS[modelo] if v in EFECTO}, faltan=faltan,
                             solucion_nombre=sol["nombre"], costes_son_hipotesis=("coste_inicial" not in real or "coste_mensual" not in real)))
         elif fid in INDIRECTO:
             ops.append(dict(base, clase="C", estado="indirecto", grupo=None, modelo=None, calculo=None, hipotesis={}, faltan=[],

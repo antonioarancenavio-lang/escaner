@@ -369,8 +369,12 @@ def econ_html(ops, internal):
     for o in show:
         e = o["calculo"]["escenarios"]; hyp = o["estado"] != "calculable"
         rows = "".join(f"<tr><td>{n.capitalize()}</td><td>{eur(e[n]['margen_mensual'])}</td><td>{eur(e[n]['neto_mensual'])}</td><td>{eur(e[n]['neto_anual_referencia'])}</td><td>{'—' if e[n]['meses_recuperacion'] is None else str(e[n]['meses_recuperacion']).replace('.', ',') + ' meses'}</td></tr>" for n in econ_ESC)
-        pv = e["probable"]["variables"]
-        vars_ = "".join(f"<li><b>{E(OP.PIDE[k])}</b>: {pv[k]*100 if k in ('conversion','pct_recuperable','incremento') else pv[k]:g}{' %' if k in ('conversion','pct_recuperable','incremento') else ''} <span class='mut'>({'hipótesis' if k in o['hipotesis'] else 'dato de la clínica'})</span></li>" for k in OP.VARS[o["modelo"]])
+        pv, pc, po = e["probable"]["variables"], e["conservador"]["variables"], e["optimista"]["variables"]
+        def _v(k):
+            pct = k in ("conversion", "pct_recuperable", "incremento"); m = 100 if pct else 1; u = " %" if pct else ""
+            if k in OP.EFECTO: return f"{pc[k]*m:g}–{po[k]*m:g}{u} según escenario <span class='mut'>(hipótesis de efecto; se mide después)</span>"
+            return f"{pv[k]*m:g}{u} <span class='mut'>({'hipótesis' if k in o['hipotesis'] else 'dato de la clínica'})</span>"
+        vars_ = "".join(f"<li><b>{E(OP.PIDE[k])}</b>: {_v(k)}</li>" for k in OP.VARS[o["modelo"]])
         h.append(f"<div class='box' style='margin-top:12px'><h3>{E(o['nombre'])} <span class='pill'>Clase {o['clase']}: oportunidad recuperable</span>{'<span class=\'pill Medio\'>Hipótesis</span>' if hyp else ''}</h3>"
                  f"<p class='sm'>{E(o['evidencia'][0])}</p><p class='sm mut'>Fórmula: {E(o['calculo']['formula'])}. Margen de contribución, no facturación.</p><ul class='sm' style='padding-left:18px;margin:4px 0'>{vars_}</ul>"
                  f"<table><tr><th>Escenario</th><th>Margen/mes</th><th>Tras coste/mes</th><th>Referencia anual*</th><th>Recuperación</th></tr>{rows}</table>"

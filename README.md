@@ -57,3 +57,10 @@ El token vive solo en el navegador (localStorage) y solo se envía a `api.github
 | Traer resultados del último análisis | Lee `data/resumen.json` y rellena puntuación y hallazgo |
 | Traer lista / Guardar en GitHub | Lee o escribe `clinics.csv` |
 | Guardar en GitHub (Prueba) | Escribe `respuestas.csv` |
+
+## Impacto económico (informe)
+
+- `econ.py`: cálculo determinista (sin IA) de escenarios conservador/probable/optimista, margen de contribución, coste, recuperación y suma sin solapes. Tests: `python -m pytest`.
+- `oportunidades.py`: convierte los hallazgos en oportunidades (clase B recuperable o C potencial) con estado *calculable*, *pendiente de datos*, *indirecto* o *sin cuantificar*. No se asigna nunca la clase A (pérdida demostrada): requiere datos documentados de la clínica.
+- `supuestos.json`: hipótesis por defecto, todas editables y con su justificación. Solo varía el efecto esperado entre escenarios.
+- `datos_clinica.csv`: datos reales de cada clínica (consultas sin seguimiento, solicitudes web, conversión %, margen por tratamiento, costes). Con ellos, la oportunidad pasa a *calculable* y el informe de cliente muestra la cifra. Sin ellos, el cliente solo ve qué datos hacen falta; las hipótesis salen solo en la versión interna.
