@@ -1,0 +1,13 @@
+{
+  "_nota": "Hipótesis por defecto. No son datos de ninguna clínica. Sustitúyelas por datos reales en datos_clinica.csv cuando los tengas.",
+  "pct_recuperable": {"conservador": 0.15, "probable": 0.30, "optimista": 0.45, "hipotesis": true, "justificacion": "Parte de las consultas sin respuesta ya se ha ido a otra clínica; solo una fracción responde a un contacto tardío."},
+  "conversion": {"conservador": 0.25, "probable": 0.35, "optimista": 0.45, "hipotesis": true, "justificacion": "Porcentaje de contactos que acaban aceptando tratamiento. Cada clínica lo conoce con su agenda."},
+  "incremento": {"conservador": 0.05, "probable": 0.10, "optimista": 0.20, "hipotesis": true, "justificacion": "Aumento de solicitudes al quitar fricción en la cita. Debe medirse antes y después."},
+  "margen": {"conservador": 400, "probable": 600, "optimista": 800, "hipotesis": true, "justificacion": "Margen de contribución medio por tratamiento (no facturación). Dato interno de la clínica."},
+  "solicitudes_mes": {"conservador": 15, "probable": 25, "optimista": 40, "hipotesis": true, "justificacion": "Solicitudes web al mes. Sin acceso a su agenda es solo una referencia."},
+  "consultas_sin_seguimiento": {"conservador": 6, "probable": 12, "optimista": 18, "hipotesis": true, "justificacion": "Consultas al mes que no reciben seguimiento. Solo la clínica puede confirmarlo."},
+  "soluciones": {
+    "recuperar_consultas": {"nombre": "Sistema de seguimiento de consultas", "coste_inicial": 600, "coste_mensual": 80, "hipotesis": true},
+    "mejorar_captacion": {"nombre": "Mejora del proceso de solicitud de cita", "coste_inicial": 450, "coste_mensual": 40, "hipotesis": true}
+  }
+}
