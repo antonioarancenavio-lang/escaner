@@ -41,7 +41,7 @@ Página estática (un solo `index.html`, sin dependencias) que lanza los flujos 
    - Alternativas equivalentes: Cloudflare Pages o Netlify (directorio de publicación `panel`, sin comando de build).
 3. Crea un token en GitHub → Settings → Developer settings → Fine-grained tokens:
    - Repository access: *Only select repositories* → este repositorio.
-   - Permisos: **Actions: Read and write**, **Contents: Read and write**.
+   - Permisos: **Actions: Read and write**, **Contents: Read and write**. Opcionales: **Secrets: Read and write** (guardar claves desde el panel) y **Administration: Read and write** (pasar el repositorio a privado desde el panel).
    - Caducidad: 90 días.
 4. Abre el panel → Ajustes → escribe `usuario/repositorio`, pega el token, «Guardar token» y «Probar conexión».
 
@@ -78,3 +78,5 @@ El token vive solo en el navegador (localStorage) y solo se envía a `api.github
 ## Solicitud de datos a la clínica
 
 `reports/solicitud-datos/<slug>.html` (y PDF): hoja de una página con los datos mensuales agregados que hacen falta (consultas, fuera de horario, sin respuesta, sin seguimiento, citas, tratamientos aceptados, margen por tratamiento, coste). Sin datos de pacientes. Lo que te entregue la clínica se anota en `datos_clinica.csv` (una fila por clínica); con ello la oportunidad pasa a «calculable». Si hay consultas recibidas y tratamientos aceptados, la conversión se deriva y se marca como derivada.
+
+**Puesta en marcha desde el panel.** La pestaña Resumen comprueba sola la conexión, si el repositorio es privado, las claves de Google, la lista de clínicas, el último análisis y los resultados, y ofrece el botón para arreglar cada punto (pasar a privado, guardar claves cifradas con la clave pública del repositorio, lanzar el análisis). `panel/sodium.js` es libsodium empaquetado (se carga solo al guardar una clave). Informes también abre el informe comercial, la solicitud de datos, el simulador y el dashboard sin descargar nada.

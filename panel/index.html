@@ -99,6 +99,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}
 <section id="resumen" data-title="Resumen">
   <h1>Resumen</h1>
   <p class="muted lead" id="r_lead"></p>
+  <div class="card" id="setup"><h2>Puesta en marcha</h2><p class="muted sm">Comprobaciones automáticas de lo que necesita la herramienta. Requiere el token de Ajustes.</p><div id="setup_rows"></div><div class="row" style="margin-top:10px"><button class="btn sec sm" id="setup_ref">Comprobar ahora</button><span class="muted sm" id="setup_msg" role="status"></span></div></div>
   <div class="card next" id="r_next"></div>
   <div class="stats" id="r_stats"></div>
   <div class="card"><h2>Embudo de clínicas</h2><p class="muted sm">Cada clínica avanza de fase en la pestaña Clínicas.</p><div class="funnel" id="r_funnel"></div></div>
@@ -168,7 +169,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}
 <section id="informes" data-title="Informes" hidden>
   <h1>Informes</h1>
   <p class="muted lead">Los informes que ha generado el último análisis. Se abren aquí, sin descargar nada. Revisa cada uno antes de contactar.</p>
-  <div class="card"><div class="row"><button class="btn sec" id="inf_ref">Actualizar lista</button><span class="muted sm" id="inf_msg" role="status"></span></div>
+  <div class="card"><div class="row"><button class="btn sec" id="inf_ref">Actualizar lista</button><button class="btn sec" id="inf_sim">Simulador</button><button class="btn sec" id="inf_dash">Dashboard</button><span class="muted sm" id="inf_msg" role="status"></span></div>
   <div class="scroll"><table><thead><tr><th>Clínica</th><th>Punt.</th><th>Hallazgo principal</th><th></th></tr></thead><tbody id="inf_rows"></tbody></table></div>
   <div class="empty" id="inf_empty">Aún no hay informes cargados. Lanza el análisis y pulsa «Actualizar lista».</div></div>
   <div class="card" id="inf_skip" hidden><h2>No analizadas</h2><p class="muted sm">Estas webs no permiten lectura automática. Revísalas a mano si te interesan.</p><div id="inf_skipl"></div></div>
@@ -472,7 +473,7 @@ function watch(wf,since,el){var n=0;say(el,'En marcha…');
 function launch(wf,inputs,el){var t0=Date.now();say(el,'Lanzando…');dispatch(wf,inputs).then(function(){setTimeout(function(){watch(wf,t0,el)},4000)}).catch(function(e){say(el,e.message,false)})}
 
 /* Ajustes: token */
-var aj=$('ajustes'),tc=mk('<div class="card"><h2>Conexión con GitHub</h2><p class="muted sm">Pega un token de acceso personal limitado a este repositorio (permisos: Actions lectura/escritura y Contents lectura/escritura). Se guarda solo en este navegador.</p><div class="fields"><div><label for="g_tok">Token</label><input id="g_tok" type="password" autocomplete="off" placeholder="github_pat_..."></div></div><div class="row"><button class="btn" id="g_save">Guardar token</button><button class="btn sec" id="g_test">Probar conexión</button><button class="btn ghost" id="g_del">Quitar token</button></div><p class="muted sm" id="g_msg" role="status"></p></div>');
+var aj=$('ajustes'),tc=mk('<div class="card"><h2>Conexión con GitHub</h2><p class="muted sm">Pega un token de acceso personal limitado a este repositorio (permisos: Actions y Contents en lectura y escritura; opcionalmente Secrets en lectura y escritura para guardar claves desde aquí y Administration en escritura para pasar el repositorio a privado). Se guarda solo en este navegador.</p><div class="fields"><div><label for="g_tok">Token</label><input id="g_tok" type="password" autocomplete="off" placeholder="github_pat_..."></div></div><div class="row"><button class="btn" id="g_save">Guardar token</button><button class="btn sec" id="g_test">Probar conexión</button><button class="btn ghost" id="g_del">Quitar token</button></div><p class="muted sm" id="g_msg" role="status"></p></div>');
 aj.insertBefore(tc,aj.children[2]);
 $('g_tok').value=getTok()?'••••••••••••':'';
 $('g_save').addEventListener('click',function(){var v=$('g_tok').value.trim();if(!v||/^•+$/.test(v)){say($('g_msg'),'Pega primero el token.',false);return}setTok(v);$('g_tok').value='••••••••••••';say($('g_msg'),'Token guardado. Pulsa «Probar conexión».')});
@@ -526,6 +527,46 @@ window.dInformes=function(){var tb=$('inf_rows'),em=$('inf_empty');tb.innerHTML=
   var b2=document.createElement('button');b2.className='btn sm sec';b2.textContent='Versión interna';b2.style.marginLeft='6px';b2.addEventListener('click',function(){verInforme(c.slug,true,st)});
   td.appendChild(b1);td.appendChild(b2);td.appendChild(st);tb.appendChild(tr)})};
 $('inf_ref').addEventListener('click',function(){$('g_res').click();var m=$('inf_msg');say(m,'Actualizando…');setTimeout(function(){say(m,$('g_rmsg').textContent);window.dInformes()},1500)});
+
+/* Ver cualquier documento publicado (comercial, solicitud, simulador, dashboard) */
+function verDoc(path,el,conImagenes){say(el,'Abriendo…');var w=window.open('','_blank');
+ rawFile(path).then(function(r){return r.text()}).then(function(html){var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));if(w)w.location=u;else window.open(u,'_blank');say(el,'')}).catch(function(e){if(w)w.close();say(el,e.message,false)})}
+$('inf_sim').addEventListener('click',function(){verDoc('data/informes/simulador.html',$('inf_msg'))});
+$('inf_dash').addEventListener('click',function(){verDoc('data/informes/dashboard.html',$('inf_msg'))});
+var _dInf=window.dInformes;
+window.dInformes=function(){_dInf();var rows=$('inf_rows').children;S.clinics.filter(function(c){return c.slug}).sort(function(a,b){return (parseFloat(a.score)||101)-(parseFloat(b.score)||101)}).forEach(function(c,i){var td=rows[i]&&rows[i].children[3];if(!td)return;var st=td.querySelector('span');
+  [['Comercial','data/informes/comercial/'+c.slug+'.html'],['Solicitud de datos','data/informes/solicitud-datos/'+c.slug+'.html']].forEach(function(x){var b=document.createElement('button');b.className='btn sm sec';b.textContent=x[0];b.style.marginLeft='6px';b.addEventListener('click',function(){verDoc(x[1],st)});td.insertBefore(b,st)})})};
+
+/* Puesta en marcha */
+function secretoExiste(n){return gfetch('/actions/secrets/'+n).then(function(){return 'si'}).catch(function(e){return e.status===404?'no':'?'})}
+var _sodium=null;
+function cargarSodium(){if(_sodium)return _sodium;_sodium=new Promise(function(ok,ko){if(window.sodiumLib)return window.sodiumLib.ready.then(function(){ok(window.sodiumLib)});
+ var s=document.createElement('script');s.src='sodium.js';s.onload=function(){window.sodiumLib.ready.then(function(){ok(window.sodiumLib)})};s.onerror=function(){_sodium=null;ko(new Error('No se pudo cargar la librería de cifrado.'))};document.head.appendChild(s)});return _sodium}
+function guardarSecreto(nombre,valor){return Promise.all([cargarSodium(),gfetch('/actions/secrets/public-key').then(function(r){return r.json()})]).then(function(x){var sd=x[0],k=x[1];
+ var enc=sd.crypto_box_seal(sd.from_string(valor),sd.from_base64(k.key,sd.base64_variants.ORIGINAL));
+ return gfetch('/actions/secrets/'+nombre,{method:'PUT',body:JSON.stringify({encrypted_value:sd.to_base64(enc,sd.base64_variants.ORIGINAL),key_id:k.key_id})})})}
+function fila(estado,titulo,detalle,accion){var d=document.createElement('div');d.className='row';d.style.cssText='justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px;align-items:flex-start';
+ var ic={ok:'✓',warn:'!',no:'–',wait:'…'}[estado];var l=document.createElement('div');l.innerHTML='<b>'+ic+' '+esc(titulo)+'</b><div class="muted sm">'+esc(detalle)+'</div>';d.appendChild(l);if(accion)d.appendChild(accion);return d}
+function btnA(t,fn,cls){var b=document.createElement('button');b.className='btn sm '+(cls||'sec');b.textContent=t;b.addEventListener('click',fn);return b}
+function claveFila(nombre,titulo,opcional,ok,det){var box=document.createElement('div');box.className='row';var i=document.createElement('input');i.type='password';i.placeholder='Pega la clave';i.style.width='170px';i.setAttribute('aria-label','Clave '+nombre);
+ var b=btnA('Guardar',function(){var v=i.value.trim();if(!v){say($('setup_msg'),'Pega primero la clave.',false);return}say($('setup_msg'),'Cifrando y guardando…');guardarSecreto(nombre,v).then(function(){i.value='';say($('setup_msg'),'Clave '+nombre+' guardada.');comprobar()}).catch(function(e){say($('setup_msg'),e.message+(e.status===403?' (el token necesita el permiso Secrets: lectura y escritura)':''),false)})});box.appendChild(i);box.appendChild(b);
+ return fila(ok==='si'?'ok':opcional?'no':'warn',titulo,det,ok==='si'?null:box)}
+function comprobar(){var R=$('setup_rows');R.innerHTML='';
+ if(!getTok()){R.appendChild(fila('warn','Token de GitHub','Falta. Pégalo en Ajustes para que el panel pueda controlar la herramienta.',btnA('Ir a Ajustes',function(){go('ajustes')})));say($('setup_msg'),'');return}
+ say($('setup_msg'),'Comprobando…');
+ Promise.all([gfetch('').then(function(r){return r.json()}),secretoExiste('PSI_API_KEY'),secretoExiste('GOOGLE_PLACES_KEY'),lastRun('scan.yml').catch(function(){return null}),getFileOpt('data/resumen.json').catch(function(){return null})]).then(function(x){
+  var rep=x[0],psi=x[1],pl=x[2],run=x[3],res=x[4];R.appendChild(fila('ok','Conexión con GitHub','Conectado a '+rep.full_name+'.'));
+  R.appendChild(fila(rep.private?'ok':'warn','Repositorio privado',rep.private?'Privado: los informes y datos de clínicas se guardan en data/.':'Es público: los datos de las clínicas no se guardan. Pásalo a privado antes de lanzar el análisis.',rep.private?null:btnA('Pasar a privado',function(){if(!confirm('¿Pasar el repositorio a privado?'))return;say($('setup_msg'),'Cambiando…');gfetch('',{method:'PATCH',body:JSON.stringify({private:true})}).then(function(){comprobar()}).catch(function(e){say($('setup_msg'),e.message+' Hazlo en Settings → General → Change visibility.',false)})},'')));
+  R.appendChild(claveFila('PSI_API_KEY','Clave de PageSpeed (velocidad)',false,psi,psi==='si'?'Guardada.':psi==='?'?'No se puede comprobar con este token (falta el permiso Secrets). Si ya la subiste, ignora esto.':'Falta. Sin ella la medición de velocidad falla.'));
+  R.appendChild(claveFila('GOOGLE_PLACES_KEY','Clave de Google Places (reseñas, opcional)',true,pl,pl==='si'?'Guardada.':'Opcional. Requiere facturación en Google. Sin ella no hay datos de reseñas.'));
+  R.appendChild(fila(S.clinics.length?'ok':'warn','Lista de clínicas',S.clinics.length?S.clinics.length+' clínicas en el panel.':'Vacía. Busca o añade clínicas.',S.clinics.length?null:btnA('Buscar',function(){go('buscar')})));
+  var est=!run?'Aún no se ha lanzado ningún análisis.':run.status==='completed'?(run.conclusion==='success'?'Último análisis terminado con éxito ('+(run.created_at||'').slice(0,10)+').':'El último análisis terminó con error ('+run.conclusion+').'):'Análisis en marcha…';
+  var a=document.createElement('div');a.className='row';a.appendChild(btnA('Lanzar análisis',function(){go('buscar');$('g_scan').click()}));if(run&&run.html_url){var l=document.createElement('a');l.className='btn sm ghost';l.href=run.html_url;l.target='_blank';l.rel='noopener';l.textContent='Ver ejecución';a.appendChild(l)}
+  R.appendChild(fila(run&&run.status==='completed'&&run.conclusion==='success'?'ok':run?'warn':'no','Análisis',est,a));
+  R.appendChild(fila(res?'ok':'no','Resultados disponibles',res?'Informes publicados en data/. Mira Informes y la Cola de contacto.':'Todavía no hay resultados en data/.',res?btnA('Ver informes',function(){go('informes')}):null));
+  say($('setup_msg'),'Actualizado.')}).catch(function(e){R.innerHTML='';R.appendChild(fila('warn','No se pudo comprobar',e.message));say($('setup_msg'),'')})}
+$('setup_ref').addEventListener('click',comprobar);
+var _dRes=dResumen;dResumen=function(){_dRes();comprobar()};
 /* ===== fin conexión ===== */
 var h=(location.hash||'').slice(1);go(secs.indexOf(h)>-1?h:'resumen');
 })();
