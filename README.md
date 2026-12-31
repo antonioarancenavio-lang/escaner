@@ -64,3 +64,13 @@ El token vive solo en el navegador (localStorage) y solo se envía a `api.github
 - `oportunidades.py`: convierte los hallazgos en oportunidades (clase B recuperable o C potencial) con estado *calculable*, *pendiente de datos*, *indirecto* o *sin cuantificar*. No se asigna nunca la clase A (pérdida demostrada): requiere datos documentados de la clínica.
 - `supuestos.json`: hipótesis por defecto, todas editables y con su justificación. Solo varía el efecto esperado entre escenarios.
 - `datos_clinica.csv`: datos reales de cada clínica (consultas sin seguimiento, solicitudes web, conversión %, margen por tratamiento, costes). Con ellos, la oportunidad pasa a *calculable* y el informe de cliente muestra la cifra. Sin ellos, el cliente solo ve qué datos hacen falta; las hipótesis salen solo en la versión interna.
+
+## Informe comercial, simulador, implantación y medición
+
+- `reports/comercial/<slug>.html` (y PDF): informe de 3 páginas para la dirección (resumen ejecutivo, oportunidades económicas, plan de mejora). El informe técnico queda como anexo. Las cifras solo aparecen con datos reales de la clínica.
+- `soluciones.py`: fichas de solución (seguimiento de consultas, mejora de la solicitud de cita, automatización administrativa, mejoras técnicas) con costes y plazos como estimaciones.
+- `reports/simulador.html`: simulador con la misma fórmula que `econ.py` (hay un test de paridad) y escenarios guardables.
+- `implantacion.py` (`data/implantaciones.json`): los 10 estados en orden. No se implanta sin aprobación registrada y las acciones externas exigen autorización explícita.
+- `medicion.py` (`data/mediciones.json`): situación inicial frente a resultado. El margen es «asociado a la mejora», no atribuido, y la confianza baja si faltan meses de datos o factores externos por revisar.
+- `reports/dashboard.html`: separa el potencial estimado del resultado medido.
+- Los tests (`python -m pytest`) se ejecutan al inicio de cada análisis.

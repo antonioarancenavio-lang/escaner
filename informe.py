@@ -4,7 +4,7 @@
   reports/interno/<slug>.html   INTERNO: todo, con notas de venta y lista de cosas que verificar a mano.
 Uso: python informe.py clinics.csv "Tu nombre"   (después de scan.py, deep.py, render.py, psi.py, places.py)
 """
-import oportunidades as OP, csv, html, json, os, re, sqlite3, statistics, sys
+import oportunidades as OP, comercial as CO, csv, html, json, os, re, sqlite3, statistics, sys
 from collections import defaultdict
 from datetime import datetime
 import report as R
@@ -472,9 +472,14 @@ def main():
             if internal: html_ = html_.replace('../shots/', '../../shots/')
             open(path, "w", encoding="utf-8").write(html_)
         cli = [x for x in fs if x["conf"] == "alta"]
+        os.makedirs("reports/comercial", exist_ok=True)
+        top = [x for x in fs if x["conf"] == "alta"]
+        head = ("La presencia digital es sólida; lo que queda son ajustes de detalle." if not top or top[0]["impact"] == "Bajo" else f"La mayor oportunidad: {top[0]['title'][0].lower() + top[0]['title'][1:]}.")
+        open(f"reports/comercial/{slug(c)}.html", "w", encoding="utf-8").write(CO.pagina(c, meta, total, top, ops, author, head))
         resumen[c] = {"slug": slug(c), "puntuacion": total, "areas": {a[0]: [None if a[2] is None else round(a[2], 1), round(a[1], 1)] for a in A},
                       "oportunidades": [{"titulo": x["title"], "porque": x["ev"][0][0], "impacto": x["impact"], "esfuerzo": x["effort"]} for x in sorted(cli, key=lambda x: x["id"] != "resp")],
                       "por_confirmar": [x["title"] for x in fs if x["conf"] != "alta"],
+                      "potencial_mes": {"probable_tras_costes": OP.total(ops), "con_datos_reales": any(o["estado"] == "calculable" for o in ops), "solo_hipotesis": any(o["estado"] == "pendiente_datos" for o in ops)},
                       "economia": [{"id": o["id"], "clase": o["clase"], "estado": o["estado"], "probable_neto_mes": (o["calculo"]["escenarios"]["probable"]["neto_mensual"] if o["calculo"] else None), "hipotesis": bool(o["hipotesis"])} for o in ops], "telefono": meta.get("telefono_google", "")}
         idx.append(f"<tr><td>{E(c)}</td><td>{total}/100</td><td>{len(cli)} + {len(fs) - len(cli)} por confirmar</td><td><a href='{slug(c)}.html'>cliente</a> · <a href='{slug(c)}.pdf'>PDF</a> · <a href='interno/{slug(c)}.html'>interno</a></td></tr>")
         print("informe:", c, total, f"({len(cli)} confirmados, {len(fs) - len(cli)} por confirmar)")

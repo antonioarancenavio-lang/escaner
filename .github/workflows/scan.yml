@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
       - run: playwright install --with-deps chromium
       - run: python scan.py clinics.csv
       - run: python deep.py clinics.csv
@@ -29,6 +30,8 @@ jobs:
         continue-on-error: true
       - run: python informe.py clinics.csv "Antonio Pradas"
       - run: python outreach.py "Antonio Pradas"
+      - run: python simulador.py
+      - run: python dashboard.py
       - run: python topdf.py
       - name: Guardar histórico y datos del panel
         run: |
