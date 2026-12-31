@@ -33,7 +33,19 @@ SOL = {
     beneficio="Efecto indirecto en captación; no se cuantifica sin datos de la clínica.", riesgos=["El impacto en ingresos es difícil de aislar."],
     indicadores=["Puntuación de rendimiento", "Posición en búsquedas locales", "Visitas"]),
 }
+SOL["medicion_captacion"] = dict(nombre="Medición de captación", problema="No se sabe de dónde llegan las consultas ni cuántas acaban en cita: la analítica detectada no garantiza que mida los contactos.",
+    objetivo="Saber qué canales traen consultas y cuántas se convierten en cita.", funcionamiento=["Registrar el origen de cada consulta.", "Medir envíos de formulario y clics en teléfono y WhatsApp cuando sea técnicamente posible.", "Relacionar consultas con citas en cifras agregadas, sin datos identificables.", "Informe mensual de conversión."],
+    tecnologia="Eventos de analítica y registro agregado.", integraciones="Web, analítica, agenda (si hay integración adecuada).", coste_desarrollo="Incluido en la implantación", coste_implantacion=350, coste_mensual=30, tiempo="1-2 semanas",
+    beneficio="Base de datos real para decidir; no genera pacientes por sí misma.", riesgos=["Las llamadas solo se miden con integración telefónica.", "Requiere consentimiento de cookies correcto."], indicadores=["Consultas por canal", "Consultas por cita", "Formularios medidos"])
+SOL["fuera_horario"] = dict(nombre="Atención fuera de horario", problema="Consultas que llegan cuando la clínica está cerrada y pueden quedar sin confirmación.", objetivo="Confirmar la recepción y registrar la solicitud para atenderla al abrir.",
+    funcionamiento=["Mensaje automático informativo.", "Recogida de la solicitud y confirmación de recepción.", "Registro y derivación al equipo.", "Recordatorio de seguimiento."], tecnologia="Respuesta automática y registro de solicitudes.", integraciones="WhatsApp Business, formulario y correo.",
+    coste_desarrollo="Incluido en la implantación", coste_implantacion=300, coste_mensual=30, tiempo="1 semana", beneficio="Menos consultas sin confirmar; el efecto en citas debe medirse (no se promete).", riesgos=["Una respuesta automática no sustituye la atención humana.", "Mensajes a pacientes bajo su consentimiento."], indicadores=["Consultas fuera de horario", "Confirmadas en menos de 15 minutos", "Citas reservadas por consulta"])
+SOL["internacionalizacion"] = dict(nombre="Versión en otros idiomas", problema="Pacientes extranjeros que no encuentran las páginas clave en su idioma.", objetivo="Ofrecer en inglés solo las páginas que usan los pacientes extranjeros.",
+    funcionamiento=["Traducción profesional de servicios, contacto y cita.", "Selector de idioma visible."], tecnologia="Páginas adicionales en la web actual.", integraciones="Ninguna adicional.", coste_desarrollo="A presupuestar", coste_implantacion=None, coste_mensual=None, tiempo="2-3 semanas",
+    beneficio="Depende de la demanda real de pacientes extranjeros (a verificar con la clínica).", riesgos=["Solo tiene sentido si hay demanda; no se recomienda por defecto."], indicadores=["Visitas en inglés", "Solicitudes en inglés"])
+POR_ID = {"medicion": "medicion_captacion", "ooh": "fuera_horario", "en": "internacionalizacion"}
 POR_MODELO = {"recuperar_consultas": "seguimiento", "mejorar_captacion": "captacion"}
 
 def para(op):
+    if op.get("id") in POR_ID: return SOL[POR_ID[op["id"]]]
     return SOL[POR_MODELO[op["modelo"]]] if op.get("modelo") else SOL["web_tecnica"]

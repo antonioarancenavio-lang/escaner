@@ -25,10 +25,9 @@ def _dom(fu):
     return ', '.join(d[:2]) or 'web de la clínica'
 
 def _top(ops, fs):
-    prio = {x["id"]: x["prio"] for x in fs}
-    return sorted(ops, key=lambda o: -prio.get(o["id"], 0))
+    return sorted(ops, key=lambda o: -o.get("prioridad", 0))
 
-def pagina(name, meta, score, fs, ops, author, headline):
+def pagina(name, meta, score, fs, ops, author, headline, cov=None):
     ops = _top(ops, fs); calc = [o for o in ops if o["calculo"] and o["estado"] == "calculable"]
     pend = [o for o in ops if o["estado"] == "pendiente_datos"]
     faltan = sorted({x for o in pend for x in o["faltan"]})
@@ -43,6 +42,7 @@ def pagina(name, meta, score, fs, ops, author, headline):
     # P1
     h.append(f"<div class='page'><div class='score'>{score}<small>/100</small></div><div class='kick'>Informe de oportunidades · resumen ejecutivo</div><h1>{E(name)}</h1><p class='mut'>{E(headline)}</p><div style='clear:both'></div>")
     h.append("<h2>Diagnóstico general</h2><p>La puntuación mide presencia digital y atención al paciente a partir de información pública (web, Google y pruebas de respuesta). No mide la calidad clínica.</p>")
+    if cov: h.append(f"<div class='box soft sm'><b>Cobertura del análisis: {E(cov['nivel'])}.</b> {E(cov['aviso'])} Páginas leídas: {cov['leidas']} de {cov['detectadas']} detectadas.</div>")
     h.append("<h2>Principales oportunidades</h2>")
     for i, o in enumerate(ops[:3], 1):
         h.append(f"<div class='box'><span class='num'>{i}</span><b>{E(o['nombre'])}</b><div class='sm mut' style='margin-top:3px'>{E(o['evidencia'][0])}</div><div style='margin-top:5px'><span class='tag'>{E(OP_ESTADO[o['estado']])}</span></div></div>")
@@ -71,7 +71,7 @@ def pagina(name, meta, score, fs, ops, author, headline):
         pr = fx["impact"] if fx else "—"
         coste = (f"{eur(s['coste_implantacion'])} + {eur(s['coste_mensual'])}/mes" if s["coste_implantacion"] else "A presupuestar") if o["modelo"] else "A presupuestar"
         ben = (f"{eur(o['calculo']['escenarios']['probable']['neto_mensual'])}/mes (probable)" if o["estado"] == "calculable" else "Pendiente de datos" if o["estado"] == "pendiente_datos" else "Indirecto")
-        h.append(f"<tr><td>{i}</td><td><b>{E(s['nombre'])}</b><div class='sm mut'>{E(o['nombre'])}</div></td><td>{E(pr)}</td><td>{coste}</td><td>{ben}</td></tr>")
+        h.append(f"<tr><td>{i}</td><td><b>{E(s['nombre'])}</b><div class='sm mut'>{E(o['nombre'])}</div></td><td>{E(pr)}<div class='sm mut'>{E(o['motivo_prioridad'])}</div></td><td>{coste}</td><td>{ben}</td></tr>")
         vistas.append(s)
     h.append("</table><p class='sm mut'>Los costes son estimaciones a presupuestar tras el diagnóstico, no precios cerrados.</p>")
     únicas = list({s["nombre"]: s for s in vistas}.values())[:1]

@@ -1,7 +1,7 @@
 import oportunidades as OP, econ
 
 def fh(i, conf="alta"):
-    return dict(id=i, title="T " + i, area="A", why="porque", ev=[("evidencia " + i, "http://x", "alta")], fix="arreglo", kpi="kpi", conf=conf)
+    return dict(id=i, title="T " + i, area="A", why="porque", ev=[("evidencia " + i, "http://x", "alta")], fix="arreglo", kpi="kpi", conf=conf, impact="Medio", effort="Bajo", prio=1)
 
 SUP = OP.cargar_supuestos()
 

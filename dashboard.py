@@ -12,10 +12,11 @@ def datos(resumen_path="reports/resumen.json"):
     cnt = lambda est: sum(1 for p in imps if p["estado"] in est)
     resultados = [ME.medir(m) for m in meds]
     medido = sum(r["margen_asociado_mes"]["neto"] for r in resultados if r["margen_asociado_mes"])
+    validado = sum(r["margen_asociado_mes"]["neto"] for r in resultados if r["margen_asociado_mes"] and r["confianza"] == "alta")
     coste = sum(IM.coste_total(p) for p in imps)
     return dict(analizadas=len(R), oportunidades=len(ops), pendientes=sum(1 for o in ops if o["estado"] == "pendiente_datos"),
                 pot_real=pot_real, pot_hip=pot_hip, propuestas=cnt(IM.ESTADOS[2:4]) + cnt(IM.ESTADOS[4:]), aprobadas=sum(1 for p in imps if p["aprobacion"]),
-                activas=cnt(["En implantación", "En pruebas", "Activa", "En seguimiento"]), resultados=resultados, medido=medido, coste=coste,
+                activas=cnt(["En implantación", "En pruebas", "Activa", "En seguimiento"]), resultados=resultados, medido=medido, validado=validado, coste=coste,
                 retorno=(round(medido * 12 / coste, 2) if coste else None), n_med=len(meds))
 
 def pagina(d):
@@ -29,7 +30,7 @@ h2{{border-bottom:2px solid var(--acc);padding-bottom:4px;margin-top:26px}}.mut{
 <h1>Dashboard</h1><p class="mut">Potencial estimado y resultado medido van siempre por separado: el primero son hipótesis; el segundo, datos de clínicas.</p>
 <h2>Actividad</h2><div class="g">{k(d['analizadas'],'empresas analizadas')}{k(d['oportunidades'],'oportunidades detectadas')}{k(d['pendientes'],'pendientes de validar','necesitan datos de la clínica')}{k(d['propuestas'],'soluciones propuestas')}{k(d['aprobadas'],'soluciones aprobadas')}{k(d['activas'],'implantaciones activas')}</div>
 <h2 class="est">Potencial estimado (no es dinero conseguido)</h2><div class="g">{k(eur(d['pot_real'])+'/mes','con datos de la clínica','escenario probable, tras costes, sin solapes')}{k(eur(d['pot_hip'])+'/mes','solo con hipótesis','orientativo; confirmar con datos reales')}</div>
-<h2 class="med">Resultado medido</h2><div class="g">{k(eur(d['medido'])+'/mes','margen incremental asociado a la mejora','no se atribuye íntegramente a la solución')}{k(eur(d['coste']),'costes de implantación')}{k(ret,'retorno observado','margen anual asociado ÷ costes')}{k(d['n_med'],'mediciones registradas')}</div>
+<h2 class="med">Resultado medido</h2><div class="g">{k(eur(d['medido'])+'/mes','margen incremental medido (asociado a la mejora)','no se atribuye íntegramente a la solución')}{k(eur(d['validado'])+'/mes','resultado validado','solo mediciones de confianza alta')}{k(eur(d['coste']),'costes de implantación')}{k(ret,'retorno observado','margen anual asociado ÷ costes')}{k(d['n_med'],'mediciones registradas')}</div>
 {('<table><tr><th>Clínica</th><th>Confianza</th><th>Margen/mes asociado</th><th>Nota</th></tr>'+rows+'</table>') if rows else '<p class="mut">Aún no hay mediciones. Se registran en data/mediciones.json cuando una implantación lleva meses activa.</p>'}
 </html>"""
 

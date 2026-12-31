@@ -4,7 +4,7 @@
   reports/interno/<slug>.html   INTERNO: todo, con notas de venta y lista de cosas que verificar a mano.
 Uso: python informe.py clinics.csv "Tu nombre"   (después de scan.py, deep.py, render.py, psi.py, places.py)
 """
-import oportunidades as OP, comercial as CO, csv, html, json, os, re, sqlite3, statistics, sys
+import oportunidades as OP, comercial as CO, evidencia as EV, hashlib, csv, html, json, os, re, sqlite3, statistics, sys
 from collections import defaultdict
 from datetime import datetime
 import report as R
@@ -105,9 +105,9 @@ def build(name, meta, f, d, p, resp, med_load, others, gb=None):
                 "Quien pregunta precio o disponibilidad suele escribir a varias clínicas y se queda con la primera que contesta.",
                 ["Una persona responsable de revisar formulario, correo y WhatsApp dos veces al día", "Respuesta automática inmediata con plazo y enlace a la cita", "Plantillas para las 5 preguntas más frecuentes"],
                 "Alto", "Medio", "Tiempo hasta la primera respuesta (objetivo: menos de 2 horas laborables)", "Es el dato más difícil de discutir: es su propio comportamiento medido."))
-    if d["english"] is False:
+    if d["english"] is False and ext:  # solo con indicio de demanda (pacientes extranjeros); nunca por defecto
         out.append(finding("en", "Idiomas", "Ofrecer las páginas clave en inglés",
-            [A("No detectamos versión en inglés (ni enlace /en/, ni idioma alternativo, ni mapa del sitio)", home, ca)], "Residentes extranjeros y turistas buscan clínica en inglés; sin esa página, no os encuentran.",
+            [A("No detectamos versión en inglés (ni enlace /en/, ni idioma alternativo, ni mapa del sitio). Que no la detectemos no demuestra que no exista", home, ca), ("Se ha indicado que la clínica atiende a pacientes extranjeros (dato de la ficha de la clínica)", "ficha de la clínica (clinics.csv)", "alta")], "Si hay pacientes extranjeros, buscar en inglés y no encontrar las páginas clave puede hacer que elijan otra clínica.",
             ["Traducir portada, primera visita, urgencias y contacto", "Marcar el idioma en la web para que Google la muestre a quien busca en inglés"], "Alto" if ext else "Medio", "Medio",
             "Visitas en inglés y consultas recibidas en inglés", ask="¿Atendéis pacientes en inglés y tenéis la web en ese idioma?"))
     perf = num(r1(f, "performance", "psi"))
@@ -368,7 +368,12 @@ def econ_html(ops, internal):
     show = calc if internal else real
     for o in show:
         e = o["calculo"]["escenarios"]; hyp = o["estado"] != "calculable"
-        rows = "".join(f"<tr><td>{n.capitalize()}</td><td>{eur(e[n]['margen_mensual'])}</td><td>{eur(e[n]['neto_mensual'])}</td><td>{eur(e[n]['neto_anual_referencia'])}</td><td>{'—' if e[n]['meses_recuperacion'] is None else str(e[n]['meses_recuperacion']).replace('.', ',') + ' meses'}</td></tr>" for n in econ_ESC)
+        if hyp:
+            rows = "".join(f"<tr><td>{n.capitalize()}</td><td>{eur(e[n]['margen_mensual'])}</td><td>{eur(e[n]['neto_mensual'])}</td></tr>" for n in econ_ESC)
+            tabla = f"<p class='sm'><b>Datos insuficientes para calcular el ROI.</b> Faltan: {E('; '.join(o['faltan']) or 'datos de la clínica')}.</p><p class='sm mut'>Ilustración con hipótesis (no es un resultado ni un ROI):</p><table><tr><th>Escenario</th><th>Margen/mes ilustrativo</th><th>Tras coste/mes ilustrativo</th></tr>{rows}</table>"
+        else:
+            rows = "".join(f"<tr><td>{n.capitalize()}</td><td>{eur(e[n]['margen_mensual'])}</td><td>{eur(e[n]['neto_mensual'])}</td><td>{eur(e[n]['neto_anual_referencia'])}</td><td>{'—' if e[n]['meses_recuperacion'] is None else str(e[n]['meses_recuperacion']).replace('.', ',') + ' meses'}</td></tr>" for n in econ_ESC)
+            tabla = f"<table><tr><th>Escenario</th><th>Margen/mes</th><th>Tras coste/mes</th><th>Referencia anual*</th><th>Recuperación</th></tr>{rows}</table>"
         pv, pc, po = e["probable"]["variables"], e["conservador"]["variables"], e["optimista"]["variables"]
         def _v(k):
             pct = k in ("conversion", "pct_recuperable", "incremento"); m = 100 if pct else 1; u = " %" if pct else ""
@@ -377,8 +382,8 @@ def econ_html(ops, internal):
         vars_ = "".join(f"<li><b>{E(OP.PIDE[k])}</b>: {_v(k)}</li>" for k in OP.VARS[o["modelo"]])
         h.append(f"<div class='box' style='margin-top:12px'><h3>{E(o['nombre'])} <span class='pill'>Clase {o['clase']}: oportunidad recuperable</span>{'<span class=\'pill Medio\'>Hipótesis</span>' if hyp else ''}</h3>"
                  f"<p class='sm'>{E(o['evidencia'][0])}</p><p class='sm mut'>Fórmula: {E(o['calculo']['formula'])}. Margen de contribución, no facturación.</p><ul class='sm' style='padding-left:18px;margin:4px 0'>{vars_}</ul>"
-                 f"<table><tr><th>Escenario</th><th>Margen/mes</th><th>Tras coste/mes</th><th>Referencia anual*</th><th>Recuperación</th></tr>{rows}</table>"
-                 f"<p class='sm mut'>Solución: {E(o['solucion_nombre'])}. Coste inicial {eur(e['probable']['coste_inicial'])} y {eur(e['probable']['coste_mensual'])}/mes{' (estimaciones, a presupuestar)' if o['costes_son_hipotesis'] else ''}. *Anual = mensual × 12 suponiendo que el resultado se mantiene constante, algo que no está garantizado.</p></div>")
+                 f"{tabla}"
+                 f"<p class='sm mut'>Solución: {E(o['solucion_nombre'])}. Coste inicial {eur(e['probable']['coste_inicial'])} y {eur(e['probable']['coste_mensual'])}/mes{' (estimaciones, a presupuestar)' if o['costes_son_hipotesis'] else ''}. {'' if hyp else '*Anual = mensual × 12 suponiendo que el resultado se mantiene constante, algo que no está garantizado.'}</p><p class='sm mut'>Prioridad: {E(o['motivo_prioridad'])}.</p></div>")
     if calc:
         h.append(f"<p class='sm'><b>Total sin duplicar solapes</b> (escenario probable, una mejora por grupo): {eur(OP.total(ops))}/mes tras costes{'' if real else ' (solo con hipótesis; no es un dato de la clínica)'}." + ("" if internal or real else " Las cifras estimadas se presentan cuando tengamos vuestros datos.") + "</p>" if (internal or real) else "")
     pend = [o for o in calc if o["estado"] == "pendiente_datos"]
@@ -391,7 +396,7 @@ def econ_html(ops, internal):
     return "".join(h)
 econ_ESC = ("conservador", "probable", "optimista")
 
-def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, internal, author, strong, ops=None):
+def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, internal, author, strong, ops=None, cov=None):
     s = slug(name); alta = [x for x in fs if x["conf"] == "alta"]; media = [x for x in fs if x["conf"] != "alta"]
     shown = fs if internal else alta
     top = shown[:3]
@@ -404,6 +409,8 @@ def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, interna
     h.append(f"<div class='cover'><div><div class='kick'>Informe de oportunidades digitales</div><h1>{E(name)}</h1><p class='lede'>{E(head)}</p><p class='sm mut'>Elaborado por {E(author)} · datos de {E(f['date'])} · {R.pg(len(f['pages']))} leídas de {E(short(f['base']))}</p></div>"
              f"<div class='gauge'>{gauge(score)}<b>Presencia digital</b></div></div>")
     h.append("<p class='sm mut' style='margin-top:10px'>Informe basado en información pública de la web y de Google. La puntuación mide presencia digital y atención al paciente, no la calidad clínica. Cada hallazgo indica su fuente.</p>")
+    if cov:
+        h.append(f"<div class='box' style='margin-top:10px'><h3>Cobertura de la auditoría: {E(cov['nivel'])}</h3><p class='sm' style='margin:4px 0'>{E(cov['aviso'])}</p><p class='sm mut' style='margin:0'>Páginas detectadas: {cov['detectadas']} · visitadas: {cov['visitadas']} · leídas: {cov['leidas']} · errores de lectura: {cov['errores']} · redirecciones problemáticas: {cov['redirecciones']} · bloqueadas: {cov['bloqueadas']} · formularios detectados: {cov['formularios']}. <b>No verificable desde fuera:</b> {E(' '.join(cov['no_verificable']))} La cobertura no mide la calidad de la clínica.</p></div>")
     # 1. resumen
     h.append("<h2>1. Resumen</h2><div class='grid2'><div class='box soft'><h3>Lo que ya funciona</h3><ul style='margin:8px 0 0;padding-left:18px'>" + ("".join(f"<li>{E(x)}</li>" for x in strong) or "<li>Aún no hay suficientes datos para destacar puntos fuertes.</li>") + "</ul></div>"
              f"<div class='box soft'><h3>Dónde está respecto a la zona</h3><p style='margin:8px 0 4px'>{pos} con los mismos criterios (las demás van sin nombre).</p><p class='sm mut'>La línea negra de cada barra marca la mediana de las demás.</p></div></div>")
@@ -457,32 +464,37 @@ def main():
     SC = {c: score2(F[c], D[c], P[c], metas.get(c, {})) for c in F}
     os.makedirs("reports/interno", exist_ok=True); os.makedirs("history", exist_ok=True)
     resumen, idx = {}, []
-    SUP, REAL = OP.cargar_supuestos(), OP.cargar_datos()
+    SUP, REAL = OP.cargar_supuestos(), OP.cargar_datos(); CALCS = {}
+    SUP_HASH = hashlib.sha256(open('supuestos.json', 'rb').read()).hexdigest()[:12]
     for c in F:
         meta = metas.get(c, {}); others = [P[o] for o in F if o != c]
         nres = [num(r1(F[o], "resenas_n", "google")) for o in F if o != c and num(r1(F[o], "resenas_n", "google")) is not None]
         gb = {"pesos": [num(r1(F[o], "peso_kb")) for o in F], "n_resenas": nres, "mediana_resenas": statistics.median(nres) if nres else None}
         fs = build(c, meta, F[c], D[c], P[c], resp_all.get(c, []), med, others, gb)
-        ops = OP.evaluar([x for x in fs if x['conf'] == 'alta'], SUP, REAL.get(c))
+        cov = EV.cobertura(c); EV.aplicar_cobertura(fs, cov)
+        ops = OP.evaluar([x for x in fs if x['conf'] == 'alta'], SUP, REAL.get(c), c, F[c]['date'], cov)
         total, A = SC[c]
         order = sorted((SC[o][0] for o in SC), reverse=True); ranks = (order.index(total) + 1, len(order))
         others_A = [SC[o][1] for o in SC if o != c]; strong = strengths(F[c], D[c], P[c], resp_all.get(c, []))
+        CALCS[c] = dict(fecha=F[c]['date'], supuestos_version=SUP_HASH, datos_clinica=REAL.get(c), calculos=[dict(id=o['id'], estado=o['estado'], procedencia={k: ('clínica' if k not in o['hipotesis'] and k not in OP.EFECTO else 'hipótesis') for k in OP.VARS[o['modelo']]}, registro=o['calculo']) for o in ops if o['calculo']])
         for internal, path in ((False, f"reports/{slug(c)}.html"), (True, f"reports/interno/{slug(c)}.html")):
-            html_ = build_page(c, meta, F[c], D[c], P[c], total, A, fs, others_A, ranks, resp_all.get(c, []), internal, author, strong, ops)
+            html_ = build_page(c, meta, F[c], D[c], P[c], total, A, fs, others_A, ranks, resp_all.get(c, []), internal, author, strong, ops, cov)
             if internal: html_ = html_.replace('../shots/', '../../shots/')
             open(path, "w", encoding="utf-8").write(html_)
         cli = [x for x in fs if x["conf"] == "alta"]
         os.makedirs("reports/comercial", exist_ok=True)
         top = [x for x in fs if x["conf"] == "alta"]
         head = ("La presencia digital es sólida; lo que queda son ajustes de detalle." if not top or top[0]["impact"] == "Bajo" else f"La mayor oportunidad: {top[0]['title'][0].lower() + top[0]['title'][1:]}.")
-        open(f"reports/comercial/{slug(c)}.html", "w", encoding="utf-8").write(CO.pagina(c, meta, total, top, ops, author, head))
+        open(f"reports/comercial/{slug(c)}.html", "w", encoding="utf-8").write(CO.pagina(c, meta, total, top, ops, author, head, cov))
         resumen[c] = {"slug": slug(c), "puntuacion": total, "areas": {a[0]: [None if a[2] is None else round(a[2], 1), round(a[1], 1)] for a in A},
                       "oportunidades": [{"titulo": x["title"], "porque": x["ev"][0][0], "impacto": x["impact"], "esfuerzo": x["effort"]} for x in sorted(cli, key=lambda x: x["id"] != "resp")],
                       "por_confirmar": [x["title"] for x in fs if x["conf"] != "alta"],
+                      "cobertura": cov,
                       "potencial_mes": {"probable_tras_costes": OP.total(ops), "con_datos_reales": any(o["estado"] == "calculable" for o in ops), "solo_hipotesis": any(o["estado"] == "pendiente_datos" for o in ops)},
                       "economia": [{"id": o["id"], "clase": o["clase"], "estado": o["estado"], "probable_neto_mes": (o["calculo"]["escenarios"]["probable"]["neto_mensual"] if o["calculo"] else None), "hipotesis": bool(o["hipotesis"])} for o in ops], "telefono": meta.get("telefono_google", "")}
         idx.append(f"<tr><td>{E(c)}</td><td>{total}/100</td><td>{len(cli)} + {len(fs) - len(cli)} por confirmar</td><td><a href='{slug(c)}.html'>cliente</a> · <a href='{slug(c)}.pdf'>PDF</a> · <a href='interno/{slug(c)}.html'>interno</a></td></tr>")
         print("informe:", c, total, f"({len(cli)} confirmados, {len(fs) - len(cli)} por confirmar)")
+    json.dump(CALCS, open("reports/calculos.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump(resumen, open("reports/resumen.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump(nolei, open("reports/no-leidas.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for c, mot in nolei.items():

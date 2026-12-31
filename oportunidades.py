@@ -42,12 +42,12 @@ def cargar_datos(path="datos_clinica.csv"):
         if d: out[n] = d
     return out
 
-def evaluar(fs, sup, real=None):
+def evaluar(fs, sup, real=None, empresa="", fecha="", cov=None):
     """fs: hallazgos de informe.build. real: datos de la clínica o None. Devuelve lista de oportunidades."""
     real = real or {}; ops = []
     for x in fs:
         fid = x["id"]
-        base = dict(id=fid, nombre=x["title"], area=x["area"], problema=x["why"], evidencia=[t for t, _, _ in x["ev"]],
+        base = dict(identificador=f"{(empresa or 'x')[:24]}:{fid}", empresa=empresa, fecha_observacion=fecha, cobertura=(cov or {}).get('nivel'), id=fid, nombre=x["title"], area=x["area"], problema=x["why"], evidencia=[t for t, _, _ in x["ev"]],
                     fuentes=sorted({s for _, s, _ in x["ev"]}), confianza=x["conf"], solucion=x["fix"], kpi=x["kpi"])
         if fid in MAPA:
             modelo, grupo, clase = MAPA[fid]
@@ -71,7 +71,27 @@ def evaluar(fs, sup, real=None):
         else:
             ops.append(dict(base, clase="C", estado="sin_cuantificar", grupo=None, modelo=None, calculo=None, hipotesis={}, faltan=[],
                             solucion_nombre="", costes_son_hipotesis=False))
+    for o_, x in zip(ops, fs):
+        o_.update(prioridad_eco(o_, x))
+        o_["estado_validacion"] = ("validada con datos de la clínica" if o_["estado"] == "calculable" else "pendiente de datos de la clínica" if o_["estado"] == "pendiente_datos"
+                                   else "observación sin impacto económico calculable"); o_["datos_necesarios"] = o_["faltan"]
+        o_["dificultad"] = x["effort"]; o_["indicadores"] = [x["kpi"]]
     return ops
+
+FACIL = {"Bajo": 1.0, "Medio": .6, "Alto": .35}
+CONFF = {"alta": 1.0, "media": .6, "baja": .3}
+
+def prioridad_eco(op, x):
+    """Prioridad económica: impacto × confianza × facilidad × coste × dependencias × capacidad de medición. Explica el motivo."""
+    imp = {"Alto": 3, "Medio": 2, "Bajo": 1}[x["impact"]]; conf = CONFF.get(op["confianza"], .3); fac = FACIL[x["effort"]]
+    ci = None
+    if op.get("calculo"): ci = op["calculo"]["entradas"]["coste_inicial"]
+    cost = .75 if ci is None else 1.0 if ci <= 500 else .8 if ci <= 1000 else .6
+    dep = .7 if op["estado"] == "pendiente_datos" else 1.0
+    med = 1.0 if op["modelo"] or op["id"] in ("medicion", "resp", "ooh") else .6
+    score = round(imp * conf * fac * cost * dep * med, 3)
+    motivo = (f"impacto {x['impact'].lower()}, evidencia {op['confianza']}, esfuerzo {x['effort'].lower()}" + (", depende de datos de la clínica" if dep < 1 else "") + ("" if med == 1 else ", efecto difícil de medir"))
+    return {"prioridad": score, "motivo_prioridad": motivo}
 
 def total(ops, escenario="probable"):
     return econ.sumar_sin_solapes([o for o in ops if o["calculo"]], escenario) if any(o["calculo"] for o in ops) else 0.0
