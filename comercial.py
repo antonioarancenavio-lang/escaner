@@ -52,7 +52,7 @@ def pagina(name, meta, score, fs, ops, author, headline):
     # P2
     h.append("<div class='page'><div class='kick'>Página 2</div><h1>Oportunidades económicas</h1><p class='sm mut'>Distinguimos lo medido, lo recuperable y el potencial de crecimiento. Ninguna cifra de este informe es una pérdida demostrada.</p>")
     for o in ops[:3]:
-        det = f"<tr><td class='mut' style='width:34%'>Qué hemos detectado</td><td>{E(o['evidencia'][0])}</td></tr><tr><td class='mut'>Por qué puede afectar al negocio</td><td>{E(o['problema'])}</td></tr><tr><td class='mut'>Qué datos lo respaldan</td><td>{E('; '.join(o['evidencia'][:2]))}. Fuente: {E(_dom(o['fuentes']))}</td></tr>"
+        det = f"<tr><td class='mut' style='width:34%'>Qué hemos detectado</td><td>{E(o['evidencia'][0])} <span class='mut'>(Fuente: {E(_dom(o['fuentes']))})</span></td></tr><tr><td class='mut'>Por qué puede afectar al negocio</td><td>{E(o['problema'])}</td></tr>"
         if o["estado"] == "calculable":
             e = o["calculo"]["escenarios"]
             imp = f"Entre {eur(e['conservador']['neto_mensual'])} y {eur(e['optimista']['neto_mensual'])} al mes tras costes (probable: {eur(e['probable']['neto_mensual'])}). Fórmula: {E(o['calculo']['formula'])}."
