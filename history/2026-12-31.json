@@ -1,0 +1,40 @@
+{
+ "Clínica Santos Dental": {
+  "puntuacion": 79,
+  "oportunidades": [
+   "Acelerar la web en móvil",
+   "Completar las etiquetas básicas de la web"
+  ]
+ },
+ "Clínica Sesemann Dental": {
+  "puntuacion": 78,
+  "oportunidades": [
+   "Acelerar la web en móvil",
+   "Aligerar el peso de la portada",
+   "Completar las etiquetas básicas de la web"
+  ]
+ },
+ "Vélez & Lozano": {
+  "puntuacion": 71,
+  "oportunidades": [
+   "Ajustar título y encabezado para buscar «dentista + ciudad»",
+   "Acelerar la web en móvil"
+  ]
+ },
+ "Dental Clinic Murcia José Luis Cano Rueda": {
+  "puntuacion": 83,
+  "oportunidades": [
+   "Acelerar la web en móvil",
+   "Comprobar que el certificado de seguridad se renueva solo",
+   "Completar las etiquetas básicas de la web",
+   "Profesionalizar el correo"
+  ]
+ },
+ "Clínica Vélez": {
+  "puntuacion": 78,
+  "oportunidades": [
+   "Acelerar la web en móvil",
+   "Aligerar el peso de la portada"
+  ]
+ }
+}
