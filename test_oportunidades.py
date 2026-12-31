@@ -29,3 +29,16 @@ def test_html_cliente_sin_cifras_de_hipotesis():
     ops = OP.evaluar([fh("resp")], SUP)
     assert "€" not in informe.econ_html(ops, False).split("Para cuantificarlo")[0].replace("Clase", "")
     assert "Hipótesis" in informe.econ_html(ops, True)
+
+def test_datos_ampliados_derivan_conversion(tmp_path):
+    p = tmp_path / "d.csv"
+    p.write_text("clinica,consultas_recibidas,tratamientos_aceptados,margen,consultas_sin_seguimiento\nX,100,25,600,12\n", encoding="utf-8")
+    d = OP.cargar_datos(str(p))["X"]
+    assert d["conversion"] == .25 and "conversion" in d["_derivadas"]
+    o = OP.evaluar([fh("resp")], SUP, d)[0]
+    assert o["estado"] == "calculable"
+
+def test_solicitud_sin_datos_de_pacientes():
+    import solicitud
+    h = solicitud.pagina("Clínica X", "Yo", ["consultas al mes"])
+    assert "no necesitamos nombres" in h.lower() and "agregados" in h and "consultas al mes" in h

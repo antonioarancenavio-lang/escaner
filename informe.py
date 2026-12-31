@@ -476,7 +476,7 @@ def main():
         total, A = SC[c]
         order = sorted((SC[o][0] for o in SC), reverse=True); ranks = (order.index(total) + 1, len(order))
         others_A = [SC[o][1] for o in SC if o != c]; strong = strengths(F[c], D[c], P[c], resp_all.get(c, []))
-        CALCS[c] = dict(fecha=F[c]['date'], supuestos_version=SUP_HASH, datos_clinica=REAL.get(c), calculos=[dict(id=o['id'], estado=o['estado'], procedencia={k: ('clínica' if k not in o['hipotesis'] and k not in OP.EFECTO else 'hipótesis') for k in OP.VARS[o['modelo']]}, registro=o['calculo']) for o in ops if o['calculo']])
+        CALCS[c] = dict(fecha=F[c]['date'], supuestos_version=SUP_HASH, datos_clinica=REAL.get(c), calculos=[dict(id=o['id'], estado=o['estado'], procedencia={k: ('derivada de datos de la clínica' if k in (REAL.get(c) or {}).get('_derivadas', []) else 'clínica' if k not in o['hipotesis'] and k not in OP.EFECTO else 'hipótesis') for k in OP.VARS[o['modelo']]}, registro=o['calculo']) for o in ops if o['calculo']])
         for internal, path in ((False, f"reports/{slug(c)}.html"), (True, f"reports/interno/{slug(c)}.html")):
             html_ = build_page(c, meta, F[c], D[c], P[c], total, A, fs, others_A, ranks, resp_all.get(c, []), internal, author, strong, ops, cov)
             if internal: html_ = html_.replace('../shots/', '../../shots/')
@@ -491,7 +491,7 @@ def main():
                       "por_confirmar": [x["title"] for x in fs if x["conf"] != "alta"],
                       "cobertura": cov,
                       "potencial_mes": {"probable_tras_costes": OP.total(ops), "con_datos_reales": any(o["estado"] == "calculable" for o in ops), "solo_hipotesis": any(o["estado"] == "pendiente_datos" for o in ops)},
-                      "economia": [{"id": o["id"], "clase": o["clase"], "estado": o["estado"], "probable_neto_mes": (o["calculo"]["escenarios"]["probable"]["neto_mensual"] if o["calculo"] else None), "hipotesis": bool(o["hipotesis"])} for o in ops], "telefono": meta.get("telefono_google", "")}
+                      "economia": [{"id": o["id"], "faltan": o["faltan"], "clase": o["clase"], "estado": o["estado"], "probable_neto_mes": (o["calculo"]["escenarios"]["probable"]["neto_mensual"] if o["calculo"] else None), "hipotesis": bool(o["hipotesis"])} for o in ops], "telefono": meta.get("telefono_google", "")}
         idx.append(f"<tr><td>{E(c)}</td><td>{total}/100</td><td>{len(cli)} + {len(fs) - len(cli)} por confirmar</td><td><a href='{slug(c)}.html'>cliente</a> · <a href='{slug(c)}.pdf'>PDF</a> · <a href='interno/{slug(c)}.html'>interno</a></td></tr>")
         print("informe:", c, total, f"({len(cli)} confirmados, {len(fs) - len(cli)} por confirmar)")
     json.dump(CALCS, open("reports/calculos.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

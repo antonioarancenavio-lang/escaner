@@ -30,6 +30,7 @@ jobs:
         continue-on-error: true
       - run: python informe.py clinics.csv "Antonio Pradas"
       - run: python outreach.py "Antonio Pradas"
+      - run: python solicitud.py "Antonio Pradas"
       - run: python simulador.py
       - run: python dashboard.py
       - run: python topdf.py

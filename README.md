@@ -74,3 +74,7 @@ El token vive solo en el navegador (localStorage) y solo se envía a `api.github
 - `medicion.py` (`data/mediciones.json`): situación inicial frente a resultado. El margen es «asociado a la mejora», no atribuido, y la confianza baja si faltan meses de datos o factores externos por revisar.
 - `reports/dashboard.html`: separa el potencial estimado del resultado medido.
 - Los tests (`python -m pytest`) se ejecutan al inicio de cada análisis.
+
+## Solicitud de datos a la clínica
+
+`reports/solicitud-datos/<slug>.html` (y PDF): hoja de una página con los datos mensuales agregados que hacen falta (consultas, fuera de horario, sin respuesta, sin seguimiento, citas, tratamientos aceptados, margen por tratamiento, coste). Sin datos de pacientes. Lo que te entregue la clínica se anota en `datos_clinica.csv` (una fila por clínica); con ello la oportunidad pasa a «calculable». Si hay consultas recibidas y tratamientos aceptados, la conversión se deriva y se marca como derivada.

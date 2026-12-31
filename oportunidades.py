@@ -34,11 +34,15 @@ def cargar_datos(path="datos_clinica.csv"):
         n = (r.get("clinica") or "").strip()
         if not n: continue
         d = {}
-        for k in ("consultas_sin_seguimiento", "solicitudes_mes", "margen", "coste_inicial", "coste_mensual"):
+        for k in ("consultas_sin_seguimiento", "solicitudes_mes", "margen", "coste_inicial", "coste_mensual", "consultas_recibidas", "consultas_fuera_horario",
+                  "consultas_sin_respuesta", "citas_reservadas", "citas_realizadas", "tratamientos_aceptados"):
             try: d[k] = float(str(r.get(k, "")).replace(",", "."))
             except ValueError: pass
         try: d["conversion"] = float(str(r.get("conversion_pct", "")).replace(",", ".")) / 100
         except ValueError: pass
+        if "conversion" not in d and d.get("tratamientos_aceptados") is not None and d.get("consultas_recibidas"):
+            d["conversion"] = d["tratamientos_aceptados"] / d["consultas_recibidas"]; d["_derivadas"] = ["conversion"]  # tratamientos aceptados ÷ consultas recibidas
+        if "solicitudes_mes" not in d and d.get("consultas_recibidas") is not None: d["solicitudes_mes"] = d["consultas_recibidas"]; d.setdefault("_derivadas", []).append("solicitudes_mes")
         if d: out[n] = d
     return out
 
