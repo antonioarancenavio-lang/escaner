@@ -85,6 +85,22 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}
  h1{font-size:25px}
  .f-row{grid-template-columns:96px 1fr 28px}
 }
+
+@media (max-width:640px){
+ .btn,.btn.sm,button.btn,a.btn,select,input:not([type=checkbox]):not([type=range]){min-height:44px}
+ .btn.sm{padding:9px 14px;font-size:14px}
+ #k_rows tr,#inf_rows tr{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surface)}
+ #k_rows td,#inf_rows td{display:block;border:0;padding:4px 0}
+ #k_rows td:nth-child(2)::before{content:"Ciudad · ";color:var(--muted);font-size:12px}
+ #k_rows td:nth-child(3)::before{content:"Fase";display:block;color:var(--muted);font-size:12px}
+ #k_rows td:nth-child(4)::before{content:"Puntuación";display:block;color:var(--muted);font-size:12px}
+ #k_rows td:nth-child(5)::before{content:"Notas";display:block;color:var(--muted);font-size:12px}
+ #inf_rows td:nth-child(2)::before{content:"Puntuación · ";color:var(--muted);font-size:12px}
+ #inf_rows td:last-child{display:flex;flex-wrap:wrap;gap:8px}#inf_rows td:last-child button{margin:0!important}
+ #k_rows input.sc{width:100%}
+ #k_rows thead,.scroll thead{display:none}
+ .scroll table,.scroll tbody{display:block;width:100%}
+}
 </style>
 </head>
 <body>
@@ -288,7 +304,7 @@ function dResumen(){
  var nx=$('r_next'),h='',a=null;
  if(!n)a=['Busca negocios para empezar','Elige ciudad y sector y prepara la búsqueda de URLs.','Ir a Buscar','buscar'];
  else if(count('Candidata'))a=['Analiza las '+count('Candidata')+' candidatas','Pasa las URLs a clinics.csv y lanza el análisis para generar los informes.','Ir a Buscar','buscar'];
- else if(count('Escaneada'))a=['Revisa '+count('Escaneada')+' '+(count('Escaneada')===1?'informe':'informes'),'Descarga los informes, comprueba los datos de confianza media o baja y anota la puntuación en Clínicas.','Ir a Clínicas','clinicas'];
+ else if(count('Escaneada'))a=['Revisa '+count('Escaneada')+' '+(count('Escaneada')===1?'informe':'informes'),'Ábrelos en Informes, comprueba los datos de confianza media o baja y pasa cada clínica a «Informe revisado» en Clínicas.','Ir a Clínicas','clinicas'];
  else if(count('Informe revisado')){var w=S.clinics.filter(function(c){return c.status==='Informe revisado'}).sort(function(x,y){return (parseFloat(x.score)||101)-(parseFloat(y.score)||101)})[0];a=['Contacta con '+w.name,'Es la que más margen de mejora tiene entre las revisadas. Llamada o formulario, una a una.','Ir a Contacto','contacto']}
  else if(count('Contactada')||count('Interesada'))a=['Haz seguimiento','Anota las respuestas en Clínicas y mueve cada una de fase.','Ir a Clínicas','clinicas'];
  else a=['Todo al día','No hay acciones pendientes. Busca más negocios cuando quieras.','Ir a Buscar','buscar'];
