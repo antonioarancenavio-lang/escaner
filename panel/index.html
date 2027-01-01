@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Escáner"><meta name="theme-color" content="#2d5bff">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Panel escáner de clínicas</title>
 <meta name="claude:search" content="Panel de control en español para una herramienta que analiza la presencia digital de negocios locales (clínicas dentales, veterinarios, fisioterapeutas...). Permite elegir ciudad y sector, preparar la búsqueda de URLs, seguir cada clínica por fases desde candidata hasta cliente, registrar una prueba de tiempo de respuesta y generar guiones de contacto. Parecido a un mini CRM con embudo.">
@@ -465,12 +466,21 @@ function getTok(){try{return localStorage.getItem(TK)||''}catch(e){return ''}}
 function setTok(v){try{if(v)localStorage.setItem(TK,v);else localStorage.removeItem(TK)}catch(e){}}
 function b64enc(s){var b=new TextEncoder().encode(s),r='';for(var i=0;i<b.length;i++)r+=String.fromCharCode(b[i]);return btoa(r)}
 function b64dec(s){var r=atob(s.replace(/\s/g,'')),b=new Uint8Array(r.length);for(var i=0;i<r.length;i++)b[i]=r.charCodeAt(i);return new TextDecoder().decode(b)}
-function gfetch(path,opt){opt=opt||{};var t=getTok();if(!t)return Promise.reject(new Error('Falta el token. Pégalo en Ajustes.'));
+var PX=null;
+function getPw(){try{return localStorage.getItem('escaner_pw')||''}catch(e){return ''}}
+function setPw(v){try{if(v)localStorage.setItem('escaner_pw',v);else localStorage.removeItem('escaner_pw')}catch(e){}}
+function conectado(){return PX?!!getPw():!!getTok()}
+function manejar(r){
+  if(r.status===401)throw new Error(PX?'Contraseña incorrecta.':'GitHub rechaza el token (caducado o mal copiado).');
+  if(r.status===403||r.status===404){var e=new Error(r.status===404?'No encuentro eso en '+S.repo+(PX?'.':' (¿el token tiene acceso a este repositorio?).'):'GitHub deniega el permiso: revisa los permisos del token.');e.status=r.status;throw e}
+  return r}
+function gfetch(path,opt){opt=opt||{};
+ if(PX){var pw=getPw();if(!pw)return Promise.reject(new Error('Escribe la contraseña del panel en Ajustes.'));
+  var acc=opt.headers&&opt.headers.Accept;
+  return fetch('/api/gh',{method:'POST',headers:{'Content-Type':'application/json','X-Panel-Password':pw},body:JSON.stringify({method:opt.method||'GET',path:'/repos/'+S.repo+path,body:opt.body?JSON.parse(opt.body):undefined,accept:acc})}).then(manejar)}
+ var t=getTok();if(!t)return Promise.reject(new Error('Falta el token. Pégalo en Ajustes.'));
  opt.headers=Object.assign({'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},opt.headers||{});
- return fetch('https://api.github.com/repos/'+S.repo+path,opt).then(function(r){
-  if(r.status===401)throw new Error('GitHub rechaza el token (caducado o mal copiado).');
-  if(r.status===403||r.status===404){return r.text().then(function(t){var e=new Error(r.status===404?'No encuentro eso en '+S.repo+' (¿el token tiene acceso a este repositorio?).':'GitHub deniega el permiso: revisa los permisos del token.');e.status=r.status;throw e})}
-  return r});}
+ return fetch('https://api.github.com/repos/'+S.repo+path,opt).then(manejar)}
 function getFile(p){return gfetch('/contents/'+p+'?ref=main').then(function(r){return r.json()}).then(function(j){return {sha:j.sha,text:b64dec(j.content)}})}
 function getFileOpt(p){return getFile(p).catch(function(e){if(e.status===404)return null;throw e})}
 function putFile(p,text,msg){return getFileOpt(p).then(function(cur){var body={message:msg,content:b64enc(text),branch:'main'};if(cur)body.sha=cur.sha;
@@ -568,7 +578,7 @@ function claveFila(nombre,titulo,opcional,ok,det){var box=document.createElement
  var b=btnA('Guardar',function(){var v=i.value.trim();if(!v){say($('setup_msg'),'Pega primero la clave.',false);return}say($('setup_msg'),'Cifrando y guardando…');guardarSecreto(nombre,v).then(function(){i.value='';say($('setup_msg'),'Clave '+nombre+' guardada.');comprobar()}).catch(function(e){say($('setup_msg'),e.message+(e.status===403?' (el token necesita el permiso Secrets: lectura y escritura)':''),false)})});box.appendChild(i);box.appendChild(b);
  return fila(ok==='si'?'ok':opcional?'no':'warn',titulo,det,ok==='si'?null:box)}
 function comprobar(){var R=$('setup_rows');R.innerHTML='';
- if(!getTok()){R.appendChild(fila('warn','Token de GitHub','Falta. Pégalo en Ajustes para que el panel pueda controlar la herramienta.',btnA('Ir a Ajustes',function(){go('ajustes')})));say($('setup_msg'),'');return}
+ if(!conectado()){R.appendChild(fila('warn',PX?'Contraseña del panel':'Token de GitHub',PX?'Escríbela una vez en Ajustes (la que pusiste en Vercel).':'Falta. Pégalo en Ajustes para que el panel pueda controlar la herramienta.',btnA('Ir a Ajustes',function(){go('ajustes')})));say($('setup_msg'),'');return}
  say($('setup_msg'),'Comprobando…');
  Promise.all([gfetch('').then(function(r){return r.json()}),secretoExiste('PSI_API_KEY'),secretoExiste('GOOGLE_PLACES_KEY'),lastRun('scan.yml').catch(function(){return null}),getFileOpt('data/resumen.json').catch(function(){return null})]).then(function(x){
   var rep=x[0],psi=x[1],pl=x[2],run=x[3],res=x[4];R.appendChild(fila('ok','Conexión con GitHub','Conectado a '+rep.full_name+'.'));
@@ -583,6 +593,16 @@ function comprobar(){var R=$('setup_rows');R.innerHTML='';
   say($('setup_msg'),'Actualizado.')}).catch(function(e){R.innerHTML='';R.appendChild(fila('warn','No se pudo comprobar',e.message));say($('setup_msg'),'')})}
 $('setup_ref').addEventListener('click',comprobar);
 var _dRes=dResumen;dResumen=function(){_dRes();comprobar()};
+
+/* Acceso sencillo: si el sitio tiene /api/gh, basta una contraseña (el token vive en Vercel) */
+var ac=mk('<div class="card" id="acc_card" hidden><h2>Acceso</h2><p class="muted sm">Escribe la contraseña del panel. Solo hace falta una vez en cada dispositivo.</p><div class="fields"><div><label for="acc_pw">Contraseña</label><input id="acc_pw" type="password" autocomplete="current-password"></div></div><div class="row"><button class="btn" id="acc_go">Entrar</button><button class="btn ghost" id="acc_out">Salir</button></div><p class="muted sm" id="acc_msg" role="status"></p></div>');
+aj.insertBefore(ac,aj.children[2]);
+$('acc_go').addEventListener('click',function(){var v=$('acc_pw').value;if(!v){say($('acc_msg'),'Escribe la contraseña.',false);return}setPw(v);say($('acc_msg'),'Comprobando…');
+ gfetch('').then(function(r){return r.json()}).then(function(j){$('acc_pw').value='';say($('acc_msg'),'Conectado a '+j.full_name+'.');go('resumen')}).catch(function(e){setPw('');say($('acc_msg'),e.message,false)})});
+$('acc_out').addEventListener('click',function(){setPw('');say($('acc_msg'),'Sesión cerrada.')});
+fetch('/api/gh').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+ if(!j||!j.proxy||!j.configurado)return;PX=j;S.repo=j.repo;save();tc.hidden=true;ac.hidden=false;
+ var cur=(location.hash||'').slice(1);if(!getPw()){go('ajustes');say($('acc_msg'),'Escribe la contraseña para empezar.')}else go(secs.indexOf(cur)>-1?cur:'resumen')}).catch(function(){});
 /* ===== fin conexión ===== */
 var h=(location.hash||'').slice(1);go(secs.indexOf(h)>-1?h:'resumen');
 })();

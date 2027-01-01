@@ -41,3 +41,11 @@ def test_paridad_js_python(tmp_path):
     for js_, py in ((out[0], a), (out[1], b)):
         for k in ("margen_mensual", "neto_mensual", "neto_anual_referencia", "meses_recuperacion", "roi_primer_anio"):
             assert js_[k] == pytest.approx(py[k], abs=.011), k
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node no disponible")
+def test_proxy_github_restringido():
+    r = subprocess.run(["node", "tests/proxy.test.js"], capture_output=True, text=True)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr
+
+def test_proxy_duplicado_identico():
+    assert open("api/gh.js", encoding="utf-8").read() == open("panel/api/gh.js", encoding="utf-8").read()

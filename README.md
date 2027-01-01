@@ -80,3 +80,15 @@ El token vive solo en el navegador (localStorage) y solo se envía a `api.github
 `reports/solicitud-datos/<slug>.html` (y PDF): hoja de una página con los datos mensuales agregados que hacen falta (consultas, fuera de horario, sin respuesta, sin seguimiento, citas, tratamientos aceptados, margen por tratamiento, coste). Sin datos de pacientes. Lo que te entregue la clínica se anota en `datos_clinica.csv` (una fila por clínica); con ello la oportunidad pasa a «calculable». Si hay consultas recibidas y tratamientos aceptados, la conversión se deriva y se marca como derivada.
 
 **Puesta en marcha desde el panel.** La pestaña Resumen comprueba sola la conexión, si el repositorio es privado, las claves de Google, la lista de clínicas, el último análisis y los resultados, y ofrece el botón para arreglar cada punto (pasar a privado, guardar claves cifradas con la clave pública del repositorio, lanzar el análisis). `panel/sodium.js` es libsodium empaquetado (se carga solo al guardar una clave). Informes también abre el informe comercial, la solicitud de datos, el simulador y el dashboard sin descargar nada.
+
+## Acceso sencillo desde el móvil (contraseña en lugar de token)
+
+El panel funciona con una **contraseña**. El token de GitHub no sale de Vercel: vive en una variable de entorno y el panel habla con `api/gh.js`, un proxy que solo permite las operaciones que usa el panel (leer `data/`, guardar `clinics.csv`, `respuestas.csv` y `data/*`, lanzar `scan.yml` y `buscar.yml`, guardar dos claves y pasar el repositorio a privado). No puede tocar código ni flujos de trabajo.
+
+Configuración (una vez, 3 minutos):
+1. Crea el token de GitHub (fine-grained, solo este repositorio; Actions y Contents en lectura y escritura; opcionalmente Secrets y Administration).
+2. En Vercel → tu proyecto → Settings → Environment Variables añade `GITHUB_TOKEN` (el token) y `PANEL_PASSWORD` (una contraseña larga que elijas). Opcional: `GITHUB_REPO` si el repositorio no es `antonioarancenavio-lang/escaner`.
+3. Deployments → Redeploy.
+4. En el móvil abre la dirección, escribe la contraseña una vez y elige «Añadir a pantalla de inicio».
+
+Si la función `api/` no está disponible (por ejemplo, en local), el panel sigue admitiendo pegar el token en Ajustes. `panel/api/gh.js` es una copia de `api/gh.js` (un test comprueba que son idénticas) para que funcione tanto con la raíz del repositorio como con `panel` como directorio raíz.
