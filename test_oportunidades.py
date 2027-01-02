@@ -42,3 +42,11 @@ def test_solicitud_sin_datos_de_pacientes():
     import solicitud
     h = solicitud.pagina("Clínica X", "Yo", ["consultas al mes"])
     assert "no necesitamos nombres" in h.lower() and "agregados" in h and "consultas al mes" in h
+
+def test_anexo_interno_completo():
+    import interno
+    fs = [fh("resp"), fh("cita"), fh("perf")]
+    h = interno.seccion(OP.evaluar(fs, SUP, dict(consultas_sin_seguimiento=12, conversion=.35, margen=600)), dict(nivel="amplia"), "X")
+    for t in ("Fórmulas, variables e hipótesis", "Datos pendientes", "Soluciones posibles, costes y riesgos", "Plan de implantación", "Métricas y línea base", "Riesgos del proyecto", "hipótesis:", "dato de la clínica"):
+        assert t in h, t
+    assert "Sin oportunidades con evidencia alta" in interno.seccion([], None, "X")

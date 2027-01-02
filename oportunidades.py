@@ -4,7 +4,7 @@ Clases: A pérdida demostrada (solo con datos documentados de la clínica; este 
 B oportunidad recuperable, C potencial de crecimiento.
 Estado del impacto: calculable | pendiente_datos | indirecto | sin_cuantificar.
 """
-import csv, json, os, econ
+import csv, json, os, econ, evidencia as EV
 
 MAPA = {  # id de hallazgo -> (modelo, grupo, clase) ; None = sin modelo
     "resp": ("recuperar_consultas", "seguimiento", "B"),
@@ -22,6 +22,10 @@ EFECTO = ("pct_recuperable", "incremento")  # efecto esperado: se mide después,
 PIDE = {"consultas_sin_seguimiento": "consultas al mes sin seguimiento", "solicitudes_mes": "solicitudes web al mes",
         "conversion": "% de contactos que acaban aceptando tratamiento", "margen": "margen medio por tratamiento (€)",
         "pct_recuperable": "% recuperable", "incremento": "incremento esperado de solicitudes"}
+
+CAT_CONSULTAS = {"resp", "ooh", "cita", "agenda", "clic", "formlargo", "pantallazo", "medicion"}
+def categoria(fid):
+    return ("Captación, atención y conversión de consultas" if fid in CAT_CONSULTAS else "Visibilidad local y reputación" if fid in {"resenas", "titulo", "nap", "schema", "en", "trat"} else "Experiencia y salud técnica de la web")
 
 def cargar_supuestos(path="supuestos.json"):
     return json.load(open(path, encoding="utf-8"))
@@ -51,7 +55,7 @@ def evaluar(fs, sup, real=None, empresa="", fecha="", cov=None):
     real = real or {}; ops = []
     for x in fs:
         fid = x["id"]
-        base = dict(identificador=f"{(empresa or 'x')[:24]}:{fid}", empresa=empresa, fecha_observacion=fecha, cobertura=(cov or {}).get('nivel'), id=fid, nombre=x["title"], area=x["area"], problema=x["why"], evidencia=[t for t, _, _ in x["ev"]],
+        base = dict(categoria=categoria(fid), evidencias=[dict(texto=t, fuente=f, conf=c, tipo=EV.tipo_evidencia(f)) for t, f, c in x['ev']], identificador=f"{(empresa or 'x')[:24]}:{fid}", empresa=empresa, fecha_observacion=fecha, cobertura=(cov or {}).get('nivel'), id=fid, nombre=x["title"], area=x["area"], problema=x["why"], evidencia=[t for t, _, _ in x["ev"]],
                     fuentes=sorted({s for _, s, _ in x["ev"]}), confianza=x["conf"], solucion=x["fix"], kpi=x["kpi"])
         if fid in MAPA:
             modelo, grupo, clase = MAPA[fid]

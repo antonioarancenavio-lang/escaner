@@ -4,7 +4,7 @@
   reports/interno/<slug>.html   INTERNO: todo, con notas de venta y lista de cosas que verificar a mano.
 Uso: python informe.py clinics.csv "Tu nombre"   (después de scan.py, deep.py, render.py, psi.py, places.py)
 """
-import oportunidades as OP, comercial as CO, evidencia as EV, hashlib, csv, html, json, os, re, sqlite3, statistics, sys
+import interno as INT, oportunidades as OP, comercial as CO, evidencia as EV, hashlib, csv, html, json, os, re, sqlite3, statistics, sys
 from collections import defaultdict
 from datetime import datetime
 import report as R
@@ -426,6 +426,8 @@ def build_page(name, meta, f, d, p, score, A, fs, others_A, ranks, resp, interna
     if not shown: h.append("<p class='mut'>No hay hallazgos de confianza alta.</p>")
     k = 5 if shots else 4
     h.append(f"<h2>{k}. Plan de 30 días</h2>" + plan(shown))
+    if internal:
+        h.append(f"<h2>{k + 1}. Anexo interno de negocio</h2>" + INT.seccion(ops, cov, name)); k += 1
     h.append(f"<h2>{k + 1}. Impacto económico</h2>" + econ_html(ops, internal) + "<h3 style='margin-top:18px'>Con vuestros datos</h3>" + CALC)
     if media and not internal:
         h.append(f"<h2>{k + 2}. Por confirmar con vosotros</h2><p class='mut'>Cosas que no hemos podido comprobar con seguridad desde fuera. Vosotros lo sabéis mejor.</p><div class='box'><ul style='margin:0;padding-left:18px'>" + "".join(f"<li>{E(x['ask'])}</li>" for x in media) + "</ul></div>"); k += 1

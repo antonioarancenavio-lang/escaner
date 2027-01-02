@@ -2,6 +2,8 @@
 import json, os, re, glob, pytest
 import econ, evidencia as EV, oportunidades as OP, comercial, dashboard, implantacion as IM
 AQUI = os.path.join(os.path.dirname(__file__), "fixtures")
+if not os.path.exists(f"{AQUI}/resumen.json"):
+    pytest.skip("Informes reales no incluidos en el repositorio (tests/fixtures/ es local); se omiten estas pruebas.", allow_module_level=True)
 RES = json.load(open(f"{AQUI}/resumen.json", encoding="utf-8"))
 CALC = json.load(open(f"{AQUI}/calculos.json", encoding="utf-8"))
 def textos(sub): 
@@ -81,3 +83,14 @@ def test_10_scanner_operativo_compila():
     import py_compile
     for m in ("scan", "deep", "render", "psi", "places", "informe", "outreach", "discover", "topdf"):
         py_compile.compile(os.path.join(os.path.dirname(__file__), "..", m + ".py"), doraise=True)
+
+def test_informe_comercial_sigue_los_siete_apartados():
+    for n, t in textos("comercial"):
+        for ap in ("1. Resumen ejecutivo", "2. Oportunidades detectadas", "3. Evidencias", "4. Impacto potencial", "5. Datos que faltan", "6. Soluciones recomendadas", "7. Próximo paso"):
+            assert ap in t, (n, ap)
+        assert "Diagnóstico económico" in t or "diagnóstico económico" in t, n
+
+def test_informe_interno_incluye_anexo_de_negocio():
+    for n, t in textos("interno"):
+        for ap in ("Anexo interno de negocio", "Oportunidades (registro)", "Soluciones posibles, costes y riesgos", "Plan de implantación", "Métricas y línea base", "Riesgos del proyecto", "Cobertura de la auditoría"):
+            assert ap in t, (n, ap)
